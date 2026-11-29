@@ -203,6 +203,14 @@ def get_or_create_dialog(u1_id, u2_id):
         db.session.commit()
     return d
 
+def get_user_dialog(dialog_id, user):
+    if not user:
+        return None
+    dialog = db.session.get(Dialog, dialog_id)
+    if not dialog or user.id not in (dialog.user1_id, dialog.user2_id):
+        return None
+    return dialog
+
 def log_action(action_text):
     user = get_current_user()
     if user:
@@ -689,7 +697,11 @@ def chats_new():
 def chats_start(target_id):
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    d = get_or_create_dialog(user.id, target_id)
+    target = db.session.get(User, target_id)
+    if not target or target.id == user.id or target.is_banned:
+        flash("Пользователь не найден", "error")
+        return redirect(url_for("profile"))
+    d = get_or_create_dialog(user.id, target.id)
     return redirect(url_for("chat_dialog", dialog_id=d.id))
 
 @app.route("/chats/<int:dialog_id>")
@@ -712,10 +724,10 @@ def chat_dialog(dialog_id):
 def chat_dialog_messages(dialog_id):
     user = get_current_user()
     if not user: return jsonify([])
-    d = db.session.get(Dialog, dialog_id)
-    if not d or user.id not in [d.user1_id, d.user2_id]: return jsonify([])
-    
-    msgs = PrivateMessage.query.filter(PrivateMessage.dialog_id == dialog_id, PrivateMessage.id > request.args.get("since", 0, type=int)).order_by(PrivateMessage.id.asc()).all()
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify([])
+
+    msgs = PrivateMessage.query.filter(PrivateMessage.dialog_id == d.id, PrivateMessage.id > request.args.get("since", 0, type=int)).order_by(PrivateMessage.id.asc()).all()
     result = []
     for m in msgs:
         reply_user = m.reply_to.sender.username if m.reply_to else None
@@ -733,16 +745,26 @@ def chat_dialog_messages(dialog_id):
 def chat_dialog_send(dialog_id):
     user = get_current_user()
     if not user or user.is_muted(): return jsonify({"error": "denied"}), 403
-    d = db.session.get(Dialog, dialog_id)
-    if not d or user.id not in [d.user1_id, d.user2_id]: return jsonify({"error": "denied"}), 403
-    
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+
     other_id = d.user2_id if d.user1_id == user.id else d.user1_id
     if other_id == 777:
         return jsonify({"error": "system_protected"}), 403
 
-    text = clean_text(request.json.get("text", ""))
+    payload = request.get_json(silent=True) or {}
+    text = clean_text(payload.get("text", ""))
     if text:
-        db.session.add(PrivateMessage(dialog_id=d.id, sender_id=user.id, text=text, reply_to_id=request.json.get("reply_to_id")))
+        reply_to_id = payload.get("reply_to_id")
+        if reply_to_id is not None:
+            try:
+                reply_to_id = int(reply_to_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "invalid_reply"}), 400
+            reply = db.session.get(PrivateMessage, reply_to_id)
+            if not reply or reply.dialog_id != d.id:
+                return jsonify({"error": "invalid_reply"}), 400
+        db.session.add(PrivateMessage(dialog_id=d.id, sender_id=user.id, text=text, reply_to_id=reply_to_id))
         db.session.commit()
         return jsonify({"ok": True})
     return jsonify({"error": "empty"}), 400
@@ -750,7 +772,9 @@ def chat_dialog_send(dialog_id):
 @app.route("/chats/<int:dialog_id>/edit/<int:msg_id>", methods=["POST"])
 def chat_dialog_edit(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and msg.sender_id == user.id:
         new_text = clean_text(request.json.get("text", ""))
         if new_text:
@@ -763,7 +787,9 @@ def chat_dialog_edit(dialog_id, msg_id):
 @app.route("/chats/<int:dialog_id>/delete/<int:msg_id>", methods=["POST"])
 def chat_dialog_delete(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and (msg.sender_id == user.id or user.role in ["owner", "co_owner", "admin", "moderator"]) and msg.sender_id != 777:
         db.session.delete(msg)
         db.session.commit()
@@ -773,7 +799,9 @@ def chat_dialog_delete(dialog_id, msg_id):
 @app.route("/chats/<int:dialog_id>/pin/<int:msg_id>", methods=["POST"])
 def chat_dialog_pin(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and user.role in ["owner", "co_owner", "admin", "moderator"] and msg.sender_id != 777:
         msg.is_pinned = not msg.is_pinned
         db.session.commit()
