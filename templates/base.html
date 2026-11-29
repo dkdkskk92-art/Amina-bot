@@ -775,6 +775,231 @@
             .home-tile, .chat-list-item, button, .button, .nav-item { transition: none !important; }
         }
 
+    
+        /* Screenshot-matched glass capsule and vivid gradient atmosphere. */
+        :root {
+            --ink: #282044;
+            --muted: #716b86;
+            --accent: #526fff;
+            --accent-dark: #3d50c4;
+            --accent-soft: rgba(91,112,255,.15);
+            --line: rgba(255,255,255,.48);
+            --shadow: 0 24px 70px rgba(18,18,70,.20);
+        }
+        html, body { background: #17124b; }
+        body {
+            color: var(--ink);
+            background:
+                radial-gradient(ellipse at 2% 38%, rgba(255,35,194,.92) 0%, transparent 36%),
+                radial-gradient(ellipse at 46% 4%, rgba(255,166,83,.92) 0%, transparent 42%),
+                radial-gradient(ellipse at 100% 20%, rgba(218,215,226,.88) 0%, transparent 39%),
+                radial-gradient(ellipse at 100% 100%, rgba(0,104,235,.96) 0%, transparent 48%),
+                radial-gradient(ellipse at 0% 100%, rgba(31,0,105,.98) 0%, transparent 50%),
+                linear-gradient(135deg, #d52aa9 0%, #e99b68 36%, #b8b9db 65%, #0757b9 100%);
+        }
+        .site-background {
+            background:
+                radial-gradient(ellipse at 2% 38%, rgba(255,35,194,.72), transparent 36%),
+                radial-gradient(ellipse at 46% 4%, rgba(255,166,83,.78), transparent 42%),
+                radial-gradient(ellipse at 100% 20%, rgba(218,215,226,.70), transparent 39%),
+                radial-gradient(ellipse at 100% 100%, rgba(0,104,235,.88), transparent 48%),
+                radial-gradient(ellipse at 0% 100%, rgba(31,0,105,.94), transparent 50%),
+                linear-gradient(135deg, #d52aa9, #e99b68 36%, #b8b9db 65%, #0757b9);
+        }
+        .site-background__layer {
+            opacity: .16;
+            filter: blur(10px) saturate(1.35);
+            mix-blend-mode: soft-light;
+        }
+        .site-background::before {
+            background: radial-gradient(circle, rgba(255,255,255,.22), rgba(91,110,255,.12) 48%, transparent 72%);
+            filter: blur(34px);
+        }
+        .site-background::after {
+            background:
+                radial-gradient(ellipse at 0% 35%, rgba(245,28,187,.14), transparent 40%),
+                radial-gradient(ellipse at 100% 100%, rgba(0,83,220,.20), transparent 48%),
+                linear-gradient(145deg, rgba(255,255,255,.06), rgba(8,12,65,.10));
+        }
+
+        .card {
+            border: 1px solid rgba(255,255,255,.72);
+            border-radius: 32px;
+            background: rgba(17,29,100,.18);
+            box-shadow: 0 26px 90px rgba(5,8,56,.22), inset 0 1px 0 rgba(255,255,255,.42);
+        }
+        .card-glass {
+            background: linear-gradient(145deg, rgba(255,255,255,.46), rgba(227,235,255,.22) 46%, rgba(39,70,166,.18));
+            backdrop-filter: blur(30px) saturate(165%);
+            -webkit-backdrop-filter: blur(30px) saturate(165%);
+        }
+        .card-glass::before {
+            background:
+                linear-gradient(112deg, rgba(255,255,255,.38), rgba(255,255,255,.07) 28%, transparent 52%),
+                radial-gradient(ellipse at 95% 0%, rgba(255,255,255,.34), transparent 35%),
+                linear-gradient(155deg, transparent 55%, rgba(104,132,255,.12));
+        }
+        .home-hero, .home-tile, .admin-panel, .support-panel,
+        .card-content .profile-panel, .card-content .profile-row,
+        .card-content .chat-box > #chat-messages,
+        .card-content .chat-box > #dialog-messages {
+            border: 1px solid rgba(255,255,255,.64) !important;
+            background: linear-gradient(145deg, rgba(255,255,255,.54), rgba(229,236,255,.28)) !important;
+            box-shadow: 0 12px 34px rgba(14,22,91,.12), inset 0 1px 0 rgba(255,255,255,.62);
+            backdrop-filter: blur(22px) saturate(150%);
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+        }
+        input, textarea, select {
+            border-color: rgba(255,255,255,.68);
+            background: rgba(255,255,255,.38);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.60), 0 5px 16px rgba(11,20,83,.06);
+            backdrop-filter: blur(15px) saturate(145%);
+            -webkit-backdrop-filter: blur(15px) saturate(145%);
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: rgba(80,112,255,.76);
+            background: rgba(255,255,255,.72);
+            box-shadow: 0 0 0 4px rgba(80,112,255,.16), inset 0 1px 0 #fff;
+        }
+        button, .button, .btn-secondary, .btn-danger, .btn-success {
+            border: 1px solid rgba(255,255,255,.64);
+            background: linear-gradient(135deg, #557aff, #3156db 56%, #213fb8);
+            box-shadow: 0 9px 24px rgba(18,53,183,.28), inset 0 1px 0 rgba(255,255,255,.46);
+        }
+        .btn-secondary {
+            color: #3448a5;
+            background: linear-gradient(145deg, rgba(255,255,255,.78), rgba(219,228,255,.50));
+            box-shadow: 0 7px 20px rgba(18,28,91,.09), inset 0 1px 0 #fff;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            z-index: 100;
+            right: max(16px, env(safe-area-inset-right));
+            bottom: max(18px, env(safe-area-inset-bottom));
+            left: max(16px, env(safe-area-inset-left));
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            align-items: stretch;
+            gap: 5px;
+            width: min(560px, calc(100% - 32px));
+            min-height: 104px;
+            margin-inline: auto;
+            padding: 7px;
+            border: 2px solid rgba(255,255,255,.78);
+            border-radius: 999px;
+            background:
+                linear-gradient(125deg, rgba(7,35,112,.74), rgba(11,52,121,.58) 48%, rgba(8,37,105,.66)),
+                rgba(9,34,103,.56);
+            box-shadow:
+                0 15px 40px rgba(3,10,57,.34),
+                0 0 24px rgba(146,190,255,.26),
+                inset 0 1px 0 rgba(255,255,255,.56),
+                inset 0 -2px 8px rgba(8,16,76,.20);
+            backdrop-filter: blur(28px) saturate(185%);
+            -webkit-backdrop-filter: blur(28px) saturate(185%);
+            isolation: isolate;
+        }
+        .bottom-nav::before {
+            position: absolute;
+            z-index: -1;
+            inset: 2px 7% auto;
+            height: 2px;
+            content: "";
+            border-radius: 50%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.90), transparent);
+            box-shadow: 0 0 18px rgba(255,255,255,.46);
+        }
+        .nav-item {
+            position: relative;
+            display: flex;
+            min-width: 0;
+            min-height: 84px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 3px;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            color: rgba(255,255,255,.94);
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.12;
+            text-align: center;
+            text-shadow: 0 1px 5px rgba(0,12,70,.22);
+            transition: background .24s ease, box-shadow .24s ease, transform .24s ease;
+        }
+        .nav-item:hover { color: #fff; transform: translateY(-2px); }
+        .nav-item.active {
+            border-color: rgba(255,255,255,.24);
+            color: #fff;
+            background: linear-gradient(145deg, #1649d7, #0734b7 65%, #052c9f);
+            box-shadow:
+                0 5px 18px rgba(0,25,132,.34),
+                inset 0 1px 0 rgba(255,255,255,.38),
+                inset 0 -2px 8px rgba(0,12,80,.18);
+        }
+        .nav-item.active::before {
+            position: absolute;
+            inset: 1px 16% auto;
+            height: 1px;
+            content: "";
+            border-radius: 50%;
+            background: rgba(255,255,255,.88);
+            box-shadow: 0 0 12px rgba(255,255,255,.46);
+        }
+        .nav-icon {
+            display: block;
+            width: 28px;
+            height: 28px;
+            flex: 0 0 28px;
+            color: #fff;
+            filter: drop-shadow(0 1px 4px rgba(0,15,80,.24));
+        }
+        .nav-item:active { transform: scale(.96); }
+
+        .msg-row:not(.mine) .msg-bubble {
+            border: 1px solid rgba(255,255,255,.72);
+            background: linear-gradient(145deg, rgba(255,255,255,.74), rgba(227,235,255,.48));
+            box-shadow: 0 5px 16px rgba(11,24,90,.08), inset 0 1px 0 #fff;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .msg-row.mine .msg-bubble {
+            border: 1px solid rgba(255,255,255,.30);
+            background: linear-gradient(135deg, #547aff, #284fce);
+            box-shadow: 0 7px 20px rgba(22,55,176,.25), inset 0 1px 0 rgba(255,255,255,.30);
+        }
+        .flash {
+            border: 1px solid rgba(255,255,255,.78);
+            background: linear-gradient(145deg, rgba(255,255,255,.88), rgba(229,237,255,.74));
+            box-shadow: 0 16px 42px rgba(4,14,66,.22), inset 0 1px 0 #fff;
+            backdrop-filter: blur(26px) saturate(160%);
+            -webkit-backdrop-filter: blur(26px) saturate(160%);
+        }
+        @media (max-width: 600px) {
+            .bottom-nav {
+                width: min(560px, calc(100% - 24px));
+                min-height: 94px;
+                padding: 6px;
+                gap: 3px;
+                bottom: max(14px, env(safe-area-inset-bottom));
+            }
+            .nav-item { min-height: 78px; gap: 5px; padding: 5px 1px; font-size: 11px; }
+            .nav-icon { width: 25px; height: 25px; flex-basis: 25px; }
+            .main-content { bottom: 116px; }
+            body:not(.has-bottom-nav) .main-content { bottom: max(12px, env(safe-area-inset-bottom)); }
+        }
+        @media (min-width: 601px) {
+            .bottom-nav { width: min(620px, calc(100% - 48px)); min-height: 112px; }
+            .nav-item { min-height: 94px; font-size: 14px; }
+            .nav-icon { width: 30px; height: 30px; flex-basis: 30px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .nav-item { transition: none !important; }
+        }
+
     </style>
 </head>
 <body class="{{ 'has-bottom-nav' if session.get('user_id') else '' }}">
@@ -809,19 +1034,19 @@
     {% if session.get('user_id') %}
     <nav class="bottom-nav">
         <a href="{{ url_for('profile') }}" class="nav-item {{ 'active' if request.path == '/profile' or request.path.startswith('/user/') }}">
-            <div class="nav-logo-mask"></div> Профиль
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 3.5 10.4v10.1h6v-6.2h5v6.2h6V10.4L12 3.5Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="1.2"/></svg> Профиль
         </a>
         <a href="{{ url_for('chat_sibiria') }}" class="nav-item {{ 'active' if request.path == '/chat_sibiria' or request.path == '/media_chat' or request.path.startswith('/chats/') }}">
-            <div class="nav-logo-mask"></div> Медиа
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="5" width="17.6" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m10 8.5 5.2 3.5-5.2 3.5v-7Z" fill="currentColor"/></svg> Медиа
         </a>
         <a href="{{ url_for('support') }}" class="nav-item {{ 'active' if request.path == '/support' }}">
-            <div class="nav-logo-mask"></div> Фестивалю<br>быть
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13.4 2.8-8 11h5.3l-.5 7.4 8.4-11.4h-5.4l.2-7Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width=".8"/></svg> Фестивалю<br>быть
         </a>
         <a href="{{ url_for('masters') }}" class="nav-item {{ 'active' if request.path == '/masters' }}">
-            <div class="nav-logo-mask"></div> Мастера<br>Сибирии
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.2" width="18" height="13.6" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 9.2h17M7 14.3h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Мастера<br>Сибирии
         </a>
         <a href="{{ url_for('administration') }}" class="nav-item {{ 'active' if request.path == '/administration' }}">
-            <div class="nav-logo-mask"></div> Админы
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="currentColor"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="currentColor"/></svg> Админы
         </a>
     </nav>
     {% endif %}
