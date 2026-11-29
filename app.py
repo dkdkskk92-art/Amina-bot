@@ -670,9 +670,18 @@ def chat_send():
     user = get_current_user()
     if not user: return jsonify({"error": "auth"}), 401
     if user.is_muted(): return jsonify({"error": "muted"}), 403
-    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
+    payload = request.get_json(silent=True) or {}
+    text = clean_text(payload.get("text", ""))
     if text:
-        db.session.add(Message(user_id=user.id, text=text, reply_to_id=(request.get_json(silent=True) or {}).get("reply_to_id")))
+        reply_to_id = payload.get("reply_to_id")
+        if reply_to_id is not None:
+            try:
+                reply_to_id = int(reply_to_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "invalid_reply"}), 400
+            if not db.session.get(Message, reply_to_id):
+                return jsonify({"error": "invalid_reply"}), 400
+        db.session.add(Message(user_id=user.id, text=text, reply_to_id=reply_to_id))
         db.session.commit()
         return jsonify({"ok": True})
     return jsonify({"error": "empty"}), 400
