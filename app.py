@@ -281,7 +281,7 @@ def log_action(action_text):
 # ============================================================
 @app.route("/")
 def index():
-    return redirect(url_for("profile") if "user_id" in session else url_for("login"))
+    return render_template("home.html")
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
