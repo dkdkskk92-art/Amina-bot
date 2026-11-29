@@ -20,13 +20,13 @@
 
 <section class="public-profile">
 
-<div style="text-align: center; margin-bottom: 15px; margin-top: -10px;">
-    <div style="width: 220px; height: 220px; margin: 0 auto; background: #ff6600;
-                -webkit-mask: url('{{ url_for('static', filename='images/logo.png') }}') center / contain no-repeat;
-                mask: url('{{ url_for('static', filename='images/logo.png') }}') center / contain no-repeat;"></div>
-</div>
-
-<h1 class="{% if target.role in ['owner', 'co_owner'] %}role-owner{% elif target.role == 'admin' %}role-admin{% elif target.role == 'moderator' %}role-moderator{% else %}role-user{% endif %}">
+<header class="public-profile-head">
+    {% if avatar_exists %}
+        <img class="public-profile-avatar" src="{{ url_for('avatar_image', user_id=target.id) }}" alt="Аватарка {{ target.username }}" style="object-fit:cover;">
+    {% else %}
+        <div class="public-profile-avatar" aria-hidden="true">{{ (target.username or '?')[0]|upper }}</div>
+    {% endif %}
+    <h1 class="{% if target.role in ['owner', 'co_owner'] %}role-owner{% elif target.role == 'admin' %}role-admin{% elif target.role == 'moderator' %}role-moderator{% else %}role-user{% endif %}">
     {{ target.username }}
 </h1>
 
