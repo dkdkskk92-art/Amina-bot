@@ -1,6 +1,8 @@
 import os
 import re
 import html
+import secrets
+import hmac
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text
@@ -148,7 +150,7 @@ with app.app_context():
     system_user = db.session.get(User, 777)
     if not system_user:
         sys = User(id=777, username="Система", lastname="Уведомления", role="system")
-        sys.set_password("super_secret_random_password_123!")
+        sys.set_password(secrets.token_urlsafe(48))
         db.session.add(sys)
         db.session.commit()
         print("[DB] Создан аккаунт Системы (ID 777)", flush=True)
@@ -180,6 +182,21 @@ def update_last_seen():
         if user:
             user.last_seen = now_krasnoyarsk()
             db.session.commit()
+@app.before_request
+def protect_state_changes():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        expected = session.get("_csrf_token", "")
+        supplied = request.headers.get("X-CSRFToken") or request.form.get("_csrf_token", "")
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            return jsonify({"error": "CSRF token missing or invalid"}), 400
+
+ 
+@app.context_processor
+def inject_csrf_token():
+    return {"csrf_token": session.get("_csrf_token", "")}
 
 def get_current_user():
     uid = session.get("user_id")
@@ -429,7 +446,7 @@ def application_action(msg_id):
     app_msg = db.session.get(HelpMessage, msg_id)
     if not app_msg or not app_msg.is_application: return jsonify({"error": "not found"}), 404
     
-    action = request.json.get("action")
+    action = (request.get_json(silent=True) or {}).get("action")
     applicant = db.session.get(User, app_msg.user_id)
     sys_user = db.session.get(User, 777)
     
@@ -497,7 +514,7 @@ def help_chat_send():
     if not user or user.role not in ["owner", "co_owner", "admin", "moderator"]:
         return jsonify({"error": "denied"}), 403
     
-    text = clean_text(request.json.get("text", ""))
+    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
     if text:
         db.session.add(HelpMessage(user_id=user.id, text=text, is_application=False, channel="admin"))
         db.session.commit()
@@ -561,7 +578,7 @@ def announcements_send():
     user = get_current_user()
     if not user or user.role not in ["owner", "co_owner", "admin", "moderator"]:
         return jsonify({"error": "denied"}), 403
-    text = clean_text(request.json.get("text", ""))
+    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
     if text:
         db.session.add(HelpMessage(
             user_id=user.id, text=text, is_application=False,
@@ -653,9 +670,9 @@ def chat_send():
     user = get_current_user()
     if not user: return jsonify({"error": "auth"}), 401
     if user.is_muted(): return jsonify({"error": "muted"}), 403
-    text = clean_text(request.json.get("text", ""))
+    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
     if text:
-        db.session.add(Message(user_id=user.id, text=text, reply_to_id=request.json.get("reply_to_id")))
+        db.session.add(Message(user_id=user.id, text=text, reply_to_id=(request.get_json(silent=True) or {}).get("reply_to_id")))
         db.session.commit()
         return jsonify({"ok": True})
     return jsonify({"error": "empty"}), 400
@@ -665,7 +682,7 @@ def chat_edit(msg_id):
     user = get_current_user()
     msg = db.session.get(Message, msg_id)
     if user and msg and msg.user_id == user.id:
-        new_text = clean_text(request.json.get("text", ""))
+        new_text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
         if new_text:
             msg.text = new_text
             msg.is_edited = True
@@ -786,7 +803,7 @@ def chat_dialog_edit(dialog_id, msg_id):
     if not d: return jsonify({"error": "denied"}), 403
     msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and msg.sender_id == user.id:
-        new_text = clean_text(request.json.get("text", ""))
+        new_text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
         if new_text:
             msg.text = new_text
             msg.is_edited = True
