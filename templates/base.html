@@ -348,6 +348,7 @@
         .chat-list-item:last-child { border-bottom: 0; }
         .chat-list-item:hover { color: inherit; background: rgba(255,255,255,.48); }
         .chat-avatar {
+            position: relative;
             display: flex;
             flex: 0 0 48px;
             width: 48px;
@@ -360,6 +361,18 @@
             background: linear-gradient(145deg, #aa9be9, #7662c7);
             font-size: 19px;
             font-weight: 600;
+        }
+        .chat-avatar::after {
+            position: absolute;
+            right: -4px;
+            bottom: -4px;
+            width: 18px;
+            height: 18px;
+            content: "";
+            border: 2px solid rgba(255,255,255,.94);
+            border-radius: 7px;
+            background: rgba(255,255,255,.94) url('{{ url_for("static", filename="images/logo.png") }}') center / 75% no-repeat;
+            box-shadow: 0 2px 7px rgba(45,31,91,.18);
         }
         .chat-info { flex: 1; min-width: 0; overflow: hidden; }
         .chat-name { color: var(--ink); font-size: 16px; font-weight: 600; }
