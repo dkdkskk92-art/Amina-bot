@@ -184,7 +184,11 @@ def update_last_seen():
 def get_current_user():
     uid = session.get("user_id")
     if not uid: return None
-    return db.session.get(User, uid)
+    user = db.session.get(User, uid)
+    if user and user.is_banned:
+        session.clear()
+        return None
+    return user
 
 def can_manage(actor, target, action):
     if not actor or not target or actor.id == target.id: return False
