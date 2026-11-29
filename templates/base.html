@@ -327,6 +327,12 @@
         };
 
         const contentSelector = '.card-content';
+
+        function syncCsrfToken(sourceDocument) {
+            const token = sourceDocument.querySelector('meta[name="csrf-token"]')?.content;
+            const currentMeta = document.querySelector('meta[name="csrf-token"]');
+            if (token && currentMeta) currentMeta.content = token;
+        }
         let pageController = null;
         let pageIntervals = [];
         let isNavigating = false;
@@ -411,6 +417,7 @@
 
                 const html = await response.text();
                 const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+                syncCsrfToken(nextDocument);
                 const nextContent = nextDocument.querySelector(contentSelector);
 
                 if (!nextContent) throw new Error('Не найден контейнер страницы');
@@ -497,6 +504,7 @@
                     const html = await response.text();
                     const finalUrl = response.url || action.href;
                     const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+                    syncCsrfToken(nextDocument);
                     const nextContent = nextDocument.querySelector(contentSelector);
                     if (!nextContent) throw new Error('Ответ не содержит страницу');
                     cleanupPage();
