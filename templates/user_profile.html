@@ -29,6 +29,7 @@
     <h1 class="{% if target.role in ['owner', 'co_owner'] %}role-owner{% elif target.role == 'admin' %}role-admin{% elif target.role == 'moderator' %}role-moderator{% else %}role-user{% endif %}">
     {{ target.username }}
 </h1>
+</header>
 
 <div class="profile-row"><span class="label">Фамилия</span><span class="value">{{ target.lastname or 'Не указана' }}</span></div>
 <div class="profile-row"><span class="label">Пол</span><span class="value">{{ target.gender or 'Не указан' }}</span></div>
