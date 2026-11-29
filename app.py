@@ -21,7 +21,13 @@ def now_krasnoyarsk():
     return datetime.now(KRASNOYARSK_TZ).replace(tzinfo=None)
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "sibiria-secret-key-ayzen-2026"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+
+if not os.environ.get("SECRET_KEY"):
+    app.logger.warning("SECRET_KEY is not configured; sessions will reset after restart.")
 
 os.makedirs(app.instance_path, exist_ok=True)
 db_path = os.path.join(app.instance_path, "site.db")
