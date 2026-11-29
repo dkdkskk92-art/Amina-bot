@@ -3,6 +3,7 @@ import re
 import html
 import secrets
 import hmac
+import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text
@@ -31,9 +32,35 @@ app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0
 if not os.environ.get("SECRET_KEY"):
     app.logger.warning("SECRET_KEY is not configured; sessions will reset after restart.")
 
-os.makedirs(app.instance_path, exist_ok=True)
-db_path = os.path.join(app.instance_path, "site.db")
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", f"sqlite:///{db_path}")
+# Все изменяемые данные приложения хранятся в постоянной директории.
+DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/app/data"))
+os.makedirs(DATA_DIR, exist_ok=True)
+app.config["DATA_DIR"] = DATA_DIR
+
+# Каталог для будущих пользовательских загрузок.
+UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+database_url = os.environ.get("DATABASE_URL")
+db_path = os.path.join(DATA_DIR, "site.db")
+legacy_db_path = os.path.join(app.instance_path, "site.db")
+
+# Однократный безопасный перенос старой SQLite-базы.
+# Существующую базу в /app/data никогда не перезаписываем.
+if not database_url and not os.path.exists(db_path) and os.path.isfile(legacy_db_path):
+    temporary_db_path = os.path.join(DATA_DIR, ".site.db.migrating")
+    try:
+        with sqlite3.connect(legacy_db_path) as source, sqlite3.connect(temporary_db_path) as destination:
+            source.backup(destination)
+        os.replace(temporary_db_path, db_path)
+        app.logger.info("Legacy database copied to persistent DATA_DIR.")
+    except Exception:
+        if os.path.exists(temporary_db_path):
+            os.remove(temporary_db_path)
+        raise
+
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url or f"sqlite:///{db_path}"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
