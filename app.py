@@ -211,8 +211,10 @@ def update_last_seen():
     uid = session.get("user_id")
     if uid:
         user = db.session.get(User, uid)
-        if user:
-            user.last_seen = now_krasnoyarsk()
+        now = now_krasnoyarsk()
+        # Не записываем last_seen при каждом AJAX-опросе чата.
+        if user and (not user.last_seen or now - user.last_seen >= timedelta(minutes=1)):
+            user.last_seen = now
             db.session.commit()
 @app.before_request
 def protect_state_changes():
