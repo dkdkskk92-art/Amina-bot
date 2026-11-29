@@ -193,7 +193,7 @@ def protect_state_changes():
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
             return jsonify({"error": "CSRF token missing or invalid"}), 400
 
- 
+
 @app.context_processor
 def inject_csrf_token():
     return {"csrf_token": session.get("_csrf_token", "")}
