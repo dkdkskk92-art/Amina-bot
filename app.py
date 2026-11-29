@@ -349,7 +349,8 @@ def avatar_image(user_id):
     filename = f"{user_id}.webp"
     if not os.path.isfile(os.path.join(AVATAR_FOLDER, filename)):
         return "", 404
-    response = send_from_directory(AVATAR_FOLDER, filename, mimetype="image/webp", max_age=3600)
+    response = send_from_directory(AVATAR_FOLDER, filename, mimetype="image/webp", max_age=0)
+    response.headers["Cache-Control"] = "no-cache, must-revalidate"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
     return response
@@ -384,7 +385,7 @@ def upload_avatar():
                 raise ValueError("Недопустимые размеры изображения.")
             image = ImageOps.exif_transpose(source).convert("RGB")
             image = ImageOps.fit(image, (256, 256), method=Image.Resampling.LANCZOS)
-            temporary_path = os.path.join(AVATAR_FOLDER, f".{user.id}.tmp")
+            temporary_path = os.path.join(AVATAR_FOLDER, f".{user.id}.{secrets.token_hex(8)}.tmp")
             final_path = os.path.join(AVATAR_FOLDER, f"{user.id}.webp")
             image.save(temporary_path, format="WEBP", quality=78, method=5)
             os.replace(temporary_path, final_path)
