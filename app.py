@@ -1,6 +1,9 @@
 import os
 import re
 import html
+import secrets
+import hmac
+import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text
@@ -21,11 +24,48 @@ def now_krasnoyarsk():
     return datetime.now(KRASNOYARSK_TZ).replace(tzinfo=None)
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "sibiria-secret-key-ayzen-2026"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
-os.makedirs(app.instance_path, exist_ok=True)
-db_path = os.path.join(app.instance_path, "site.db")
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", f"sqlite:///{db_path}")
+if not os.environ.get("SECRET_KEY"):
+    app.logger.warning("SECRET_KEY is not configured; sessions will reset after restart.")
+
+# Все изменяемые данные приложения хранятся в постоянной директории.
+DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/app/data"))
+os.makedirs(DATA_DIR, exist_ok=True)
+app.config["DATA_DIR"] = DATA_DIR
+
+# Каталог для будущих пользовательских загрузок.
+UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
+database_url = os.environ.get("DATABASE_URL")
+db_path = os.path.join(DATA_DIR, "site.db")
+legacy_db_path = os.path.join(app.instance_path, "site.db")
+
+# Однократный безопасный перенос старой SQLite-базы.
+# Существующую базу в /app/data никогда не перезаписываем.
+if not database_url and not os.path.exists(db_path) and os.path.isfile(legacy_db_path):
+    temporary_db_path = os.path.join(DATA_DIR, ".site.db.migrating")
+    try:
+        source = sqlite3.connect(legacy_db_path)
+        destination = sqlite3.connect(temporary_db_path)
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+            source.close()
+        os.replace(temporary_db_path, db_path)
+        app.logger.info("Legacy database copied to persistent DATA_DIR.")
+    except Exception:
+        if os.path.exists(temporary_db_path):
+            os.remove(temporary_db_path)
+        raise
+
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url or f"sqlite:///{db_path}"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db = SQLAlchemy(app)
@@ -142,7 +182,7 @@ with app.app_context():
     system_user = db.session.get(User, 777)
     if not system_user:
         sys = User(id=777, username="Система", lastname="Уведомления", role="system")
-        sys.set_password("super_secret_random_password_123!")
+        sys.set_password(secrets.token_urlsafe(48))
         db.session.add(sys)
         db.session.commit()
         print("[DB] Создан аккаунт Системы (ID 777)", flush=True)
@@ -174,11 +214,30 @@ def update_last_seen():
         if user:
             user.last_seen = now_krasnoyarsk()
             db.session.commit()
+@app.before_request
+def protect_state_changes():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        expected = session.get("_csrf_token", "")
+        supplied = request.headers.get("X-CSRFToken") or request.form.get("_csrf_token", "")
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            return jsonify({"error": "CSRF token missing or invalid"}), 400
+
+
+@app.context_processor
+def inject_csrf_token():
+    return {"csrf_token": session.get("_csrf_token", "")}
 
 def get_current_user():
     uid = session.get("user_id")
     if not uid: return None
-    return db.session.get(User, uid)
+    user = db.session.get(User, uid)
+    if user and user.is_banned:
+        session.clear()
+        return None
+    return user
 
 def can_manage(actor, target, action):
     if not actor or not target or actor.id == target.id: return False
@@ -203,6 +262,14 @@ def get_or_create_dialog(u1_id, u2_id):
         db.session.commit()
     return d
 
+def get_user_dialog(dialog_id, user):
+    if not user:
+        return None
+    dialog = db.session.get(Dialog, dialog_id)
+    if not dialog or user.id not in (dialog.user1_id, dialog.user2_id):
+        return None
+    return dialog
+
 def log_action(action_text):
     user = get_current_user()
     if user:
@@ -214,7 +281,7 @@ def log_action(action_text):
 # ============================================================
 @app.route("/")
 def index():
-    return redirect(url_for("profile") if "user_id" in session else url_for("login"))
+    return render_template("home.html")
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -411,7 +478,7 @@ def application_action(msg_id):
     app_msg = db.session.get(HelpMessage, msg_id)
     if not app_msg or not app_msg.is_application: return jsonify({"error": "not found"}), 404
     
-    action = request.json.get("action")
+    action = (request.get_json(silent=True) or {}).get("action")
     applicant = db.session.get(User, app_msg.user_id)
     sys_user = db.session.get(User, 777)
     
@@ -479,7 +546,7 @@ def help_chat_send():
     if not user or user.role not in ["owner", "co_owner", "admin", "moderator"]:
         return jsonify({"error": "denied"}), 403
     
-    text = clean_text(request.json.get("text", ""))
+    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
     if text:
         db.session.add(HelpMessage(user_id=user.id, text=text, is_application=False, channel="admin"))
         db.session.commit()
@@ -543,7 +610,7 @@ def announcements_send():
     user = get_current_user()
     if not user or user.role not in ["owner", "co_owner", "admin", "moderator"]:
         return jsonify({"error": "denied"}), 403
-    text = clean_text(request.json.get("text", ""))
+    text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
     if text:
         db.session.add(HelpMessage(
             user_id=user.id, text=text, is_application=False,
@@ -635,9 +702,18 @@ def chat_send():
     user = get_current_user()
     if not user: return jsonify({"error": "auth"}), 401
     if user.is_muted(): return jsonify({"error": "muted"}), 403
-    text = clean_text(request.json.get("text", ""))
+    payload = request.get_json(silent=True) or {}
+    text = clean_text(payload.get("text", ""))
     if text:
-        db.session.add(Message(user_id=user.id, text=text, reply_to_id=request.json.get("reply_to_id")))
+        reply_to_id = payload.get("reply_to_id")
+        if reply_to_id is not None:
+            try:
+                reply_to_id = int(reply_to_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "invalid_reply"}), 400
+            if not db.session.get(Message, reply_to_id):
+                return jsonify({"error": "invalid_reply"}), 400
+        db.session.add(Message(user_id=user.id, text=text, reply_to_id=reply_to_id))
         db.session.commit()
         return jsonify({"ok": True})
     return jsonify({"error": "empty"}), 400
@@ -647,7 +723,7 @@ def chat_edit(msg_id):
     user = get_current_user()
     msg = db.session.get(Message, msg_id)
     if user and msg and msg.user_id == user.id:
-        new_text = clean_text(request.json.get("text", ""))
+        new_text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
         if new_text:
             msg.text = new_text
             msg.is_edited = True
@@ -689,7 +765,11 @@ def chats_new():
 def chats_start(target_id):
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    d = get_or_create_dialog(user.id, target_id)
+    target = db.session.get(User, target_id)
+    if not target or target.id == user.id or target.is_banned:
+        flash("Пользователь не найден", "error")
+        return redirect(url_for("profile"))
+    d = get_or_create_dialog(user.id, target.id)
     return redirect(url_for("chat_dialog", dialog_id=d.id))
 
 @app.route("/chats/<int:dialog_id>")
@@ -712,10 +792,10 @@ def chat_dialog(dialog_id):
 def chat_dialog_messages(dialog_id):
     user = get_current_user()
     if not user: return jsonify([])
-    d = db.session.get(Dialog, dialog_id)
-    if not d or user.id not in [d.user1_id, d.user2_id]: return jsonify([])
-    
-    msgs = PrivateMessage.query.filter(PrivateMessage.dialog_id == dialog_id, PrivateMessage.id > request.args.get("since", 0, type=int)).order_by(PrivateMessage.id.asc()).all()
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify([])
+
+    msgs = PrivateMessage.query.filter(PrivateMessage.dialog_id == d.id, PrivateMessage.id > request.args.get("since", 0, type=int)).order_by(PrivateMessage.id.asc()).all()
     result = []
     for m in msgs:
         reply_user = m.reply_to.sender.username if m.reply_to else None
@@ -733,16 +813,26 @@ def chat_dialog_messages(dialog_id):
 def chat_dialog_send(dialog_id):
     user = get_current_user()
     if not user or user.is_muted(): return jsonify({"error": "denied"}), 403
-    d = db.session.get(Dialog, dialog_id)
-    if not d or user.id not in [d.user1_id, d.user2_id]: return jsonify({"error": "denied"}), 403
-    
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+
     other_id = d.user2_id if d.user1_id == user.id else d.user1_id
     if other_id == 777:
         return jsonify({"error": "system_protected"}), 403
 
-    text = clean_text(request.json.get("text", ""))
+    payload = request.get_json(silent=True) or {}
+    text = clean_text(payload.get("text", ""))
     if text:
-        db.session.add(PrivateMessage(dialog_id=d.id, sender_id=user.id, text=text, reply_to_id=request.json.get("reply_to_id")))
+        reply_to_id = payload.get("reply_to_id")
+        if reply_to_id is not None:
+            try:
+                reply_to_id = int(reply_to_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "invalid_reply"}), 400
+            reply = db.session.get(PrivateMessage, reply_to_id)
+            if not reply or reply.dialog_id != d.id:
+                return jsonify({"error": "invalid_reply"}), 400
+        db.session.add(PrivateMessage(dialog_id=d.id, sender_id=user.id, text=text, reply_to_id=reply_to_id))
         db.session.commit()
         return jsonify({"ok": True})
     return jsonify({"error": "empty"}), 400
@@ -750,9 +840,11 @@ def chat_dialog_send(dialog_id):
 @app.route("/chats/<int:dialog_id>/edit/<int:msg_id>", methods=["POST"])
 def chat_dialog_edit(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and msg.sender_id == user.id:
-        new_text = clean_text(request.json.get("text", ""))
+        new_text = clean_text((request.get_json(silent=True) or {}).get("text", ""))
         if new_text:
             msg.text = new_text
             msg.is_edited = True
@@ -763,7 +855,9 @@ def chat_dialog_edit(dialog_id, msg_id):
 @app.route("/chats/<int:dialog_id>/delete/<int:msg_id>", methods=["POST"])
 def chat_dialog_delete(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and (msg.sender_id == user.id or user.role in ["owner", "co_owner", "admin", "moderator"]) and msg.sender_id != 777:
         db.session.delete(msg)
         db.session.commit()
@@ -773,7 +867,9 @@ def chat_dialog_delete(dialog_id, msg_id):
 @app.route("/chats/<int:dialog_id>/pin/<int:msg_id>", methods=["POST"])
 def chat_dialog_pin(dialog_id, msg_id):
     user = get_current_user()
-    msg = db.session.get(PrivateMessage, msg_id)
+    d = get_user_dialog(dialog_id, user)
+    if not d: return jsonify({"error": "denied"}), 403
+    msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
     if user and msg and user.role in ["owner", "co_owner", "admin", "moderator"] and msg.sender_id != 777:
         msg.is_pinned = not msg.is_pinned
         db.session.commit()
