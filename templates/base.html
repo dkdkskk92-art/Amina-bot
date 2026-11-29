@@ -284,9 +284,7 @@
             width: 19px;
             height: 19px;
             margin: 0 auto;
-            background: currentColor;
-            -webkit-mask: url('{{ url_for('static', filename='images/logo.png') }}') center / contain no-repeat;
-            mask: url('{{ url_for('static', filename='images/logo.png') }}') center / contain no-repeat;
+            background: url('{{ url_for("static", filename="images/logo.png") }}') center / contain no-repeat;
         }
 
         .chat-box { display: flex; flex: 1; min-height: 0; height: 100%; flex-direction: column; }
