@@ -1,22 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Новое сообщение{% endblock %}
 {% block content %}
-<div class="dialog-header">
-    <a href="{{ url_for('administration') }}">←</a>
-    <h2>Кому написать</h2>
-</div>
-
-<div style="border: 1px solid #eee; border-radius: 12px; overflow: hidden; background: #fff;">
-    {% for u in users %}
-        <a href="{{ url_for('chats_start', target_id=u.id) }}" class="chat-list-item" style="border-bottom:1px solid #f1f5f9;">
-            <div class="chat-avatar" style="background: #94a3b8;">{{ u.username[0]|upper }}</div>
+<style>
+    .new-chat-page { width:min(100%,560px); margin:auto; }
+    .new-chat-list { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(255,255,255,.48); }
+    .new-chat-list .chat-list-item { min-height:76px; }
+    .new-chat-empty { padding:25px 18px; color:var(--muted); text-align:center; font-size:13px; }
+</style>
+<section class="new-chat-page">
+    <div class="dialog-header">
+        <a href="{{ url_for('administration') }}" aria-label="Назад">←</a>
+        <h2>Новое сообщение</h2>
+    </div>
+    <p class="section-subtitle">Выбери собеседника из команды</p>
+    <div class="new-chat-list">
+        {% for u in users %}
+        <a href="{{ url_for('chats_start', target_id=u.id) }}" class="chat-list-item">
+            <div class="chat-avatar">{{ (u.username or '?')[0]|upper }}</div>
             <div class="chat-info">
                 <div class="chat-name">{{ u.username }} {{ u.lastname or '' }}</div>
-                <div class="chat-last-msg">ID: {{ u.id }} ({{ u.role }})</div>
+                <div class="chat-last-msg">ID: {{ u.id }} · {{ {'owner':'Тех. админ','co_owner':'Со-владелец','admin':'Администратор','moderator':'Модератор'}.get(u.role, u.role) }}</div>
             </div>
+            <span class="chat-meta">›</span>
         </a>
-    {% else %}
-        <div style="padding: 20px; text-align: center; color: #666;">Нет доступных администраторов для чата.</div>
-    {% endfor %}
-</div>
+        {% else %}
+        <div class="new-chat-empty">Сейчас нет доступных собеседников.</div>
+        {% endfor %}
+    </div>
+</section>
 {% endblock %}

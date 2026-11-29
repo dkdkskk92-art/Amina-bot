@@ -1,0 +1,38 @@
+name: Site checks
+
+on:
+  push:
+    branches: [site-redesign-complete]
+  pull_request:
+    branches: [main]
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: test-only-secret-key
+      DATA_DIR: ${{ runner.temp }}/amina-test-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q .
+      - name: Check templates and public pages
+        run: |
+          python - <<'PY'
+          from app import app
+          app.config.update(TESTING=True)
+          with app.app_context():
+              for name in app.jinja_env.list_templates():
+                  app.jinja_env.get_template(name)
+          client = app.test_client()
+          for path in ("/", "/login", "/register"):
+              response = client.get(path)
+              assert response.status_code == 200, (path, response.status_code)
+          print("Templates compiled; public pages returned HTTP 200.")
+          PY

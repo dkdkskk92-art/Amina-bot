@@ -1,7 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Чат администрации{% endblock %}
+{% block title %}Чат администрации
+{% endblock %}
 {% block content %}
-<h1>Чат администрации</h1>
+
+<style>
+    .staff-chat-page { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; }
+    .staff-chat-page > p { margin:-8px 0 14px !important; color:var(--muted) !important; font-size:12px !important; text-align:center; }
+    .staff-chat-page #chat-messages { flex:1; min-height:0; padding:8px !important; border:1px solid var(--line) !important; border-radius:20px !important; background:rgba(255,255,255,.42) !important; }
+    .staff-chat-page .message-item { border-bottom-color:var(--line) !important; }
+</style>
+
+<section class="staff-chat-page"><h1>Чат администрации</h1>
 <p style="text-align: center; font-size: 13px; color: #666; margin-bottom: 15px;">Обсуждение заявок и внутренние объявления</p>
 
 <div class="chat-box">

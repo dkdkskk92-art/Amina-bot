@@ -1,16 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Администрация{% endblock %}
+{% block title %}Администрация
+{% endblock %}
 {% block content %}
+
+<style>
+    .administration-page { width:min(100%,620px); margin:auto; }
+    .admin-shortcuts { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px !important; margin:0 0 18px !important; }
+    .admin-shortcuts a { min-height:72px; padding:10px !important; white-space:normal; font-size:12px; line-height:1.3; }
+    .admin-permissions { padding:18px; border:1px solid var(--line); border-radius:22px; background:rgba(255,255,255,.5); font-size:13px; line-height:1.55; }
+    .admin-permissions h3 { margin:0 0 14px; text-align:center; }
+    .admin-staff-card { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; margin-bottom:9px; border:1px solid var(--line); border-radius:18px; background:rgba(255,255,255,.5); }
+    .admin-staff-card a { overflow-wrap:anywhere; }
+    .admin-staff-card .btn-secondary { flex:0 0 auto; width:auto !important; min-height:38px; padding:8px 12px !important; font-size:12px !important; }
+    @media(max-width:440px){ .admin-shortcuts { grid-template-columns:1fr; } .admin-shortcuts a { min-height:44px; } }
+</style>
+
+<section class="administration-page">
 <h1>Администрация</h1>
 
-<div style="text-align: center; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;">
+<div class="admin-shortcuts">
     <a href="{{ url_for('help_chat') }}" class="btn-secondary" style="display:inline-block; padding: 10px 20px; border-radius: 14px; text-decoration: none;">💬 Чат администрации</a>
     <a href="{{ url_for('logs') }}" class="btn-secondary" style="display:inline-block; padding: 10px 20px; border-radius: 14px; text-decoration: none;">📜 Журнал</a>
     <a href="{{ url_for('chats_new') }}" class="btn-secondary" style="display:inline-block; padding: 10px 20px; border-radius: 14px; text-decoration: none;">✏️ Личные сообщения</a>
 </div>
 
 <!-- БЛОК ПРАВ -->
-<div style="background: rgba(255,255,255,0.7); border-radius: 16px; padding: 20px; margin-bottom: 25px; border: 1px solid rgba(0,0,0,0.05); font-size: 13px; line-height: 1.5;">
+<div class="admin-permissions">
     <h3 style="text-align: center; margin-bottom: 15px; color: #111;">Права и возможности</h3>
     
     <div style="margin-bottom: 12px;">
@@ -42,7 +57,7 @@
 <h3 style="margin-bottom:10px; text-align: center;">Команда</h3>
 {% if staff %}
     {% for u in staff %}
-    <div style="background: rgba(255, 255, 255, 0.6); padding: 12px; border-radius: 12px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.5); display:flex; justify-content:space-between; align-items:center;">
+    <div class="admin-staff-card">
         <div>
             <a href="/user/{{ u.id }}" class="{% if u.role in ['owner', 'co_owner'] %}role-owner{% elif u.role == 'admin' %}role-admin{% else %}role-moderator{% endif %}" style="font-weight: bold; font-size: 16px;">{{ u.username }}</a>
             <div style="font-size: 12px; color: #666;">
