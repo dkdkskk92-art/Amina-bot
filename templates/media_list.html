@@ -6,14 +6,15 @@
     .section-subtitle { margin:-9px 0 18px; color:var(--muted); font-size:12px; text-align:center; }
     .media-list { overflow:hidden; border:1px solid var(--line); border-radius:23px; background:rgba(255,255,255,.48); }
     .media-list .chat-list-item { min-height:86px; padding:16px; }
-    .media-icon { display:grid; flex:0 0 48px; width:48px; height:48px; place-items:center; border-radius:17px; color:#fff; background:linear-gradient(145deg,#aa9be9,#7662c7); font-size:21px; }
+    .media-icon { display:grid; flex:0 0 48px; width:48px; height:48px; place-items:center; border-radius:17px; color:#fff; background:linear-gradient(145deg,#aa9be9,#7662c7); box-shadow:0 7px 16px rgba(105,86,180,.2); }
+    .media-icon img { width:62%; height:62%; object-fit:contain; filter:brightness(0) invert(1); }
 </style>
 <section class="media-page">
     <h1>Сибирия · Медиа</h1>
     <p class="section-subtitle">Общение и официальные новости фестиваля</p>
     <div class="media-list">
         <a href="{{ url_for('media_chat') }}" class="chat-list-item">
-            <div class="media-icon" aria-hidden="true">✦</div>
+            <div class="media-icon" aria-hidden="true"><img src="{{ url_for('static', filename='images/logo.png') }}" alt=""></div>
             <div class="chat-info">
                 <div class="chat-name">Сибирия · медиа</div>
                 <div class="chat-last-msg">Общий чат для общения</div>
@@ -21,7 +22,7 @@
             <span class="chat-meta">›</span>
         </a>
         <a href="{{ url_for('announcements') }}" class="chat-list-item">
-            <div class="media-icon" aria-hidden="true">⌁</div>
+            <div class="media-icon" aria-hidden="true"><img src="{{ url_for('static', filename='images/logo.png') }}" alt=""></div>
             <div class="chat-info">
                 <div class="chat-name">Объявления</div>
                 <div class="chat-last-msg">Официальные сообщения администрации</div>
