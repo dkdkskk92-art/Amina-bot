@@ -1,7 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Чат с {{ other_user.username }}{% endblock %}
+{% block title %}Чат с {{ other_user.username }}</section>
+{% endblock %}
 {% block content %}
-<div class="dialog-header">
+
+<style>
+    .private-chat-page { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; }
+    .private-chat-page .chat-box { height:auto !important; flex:1; min-height:0; }
+    .private-chat-page #dialog-messages { flex:1; min-height:0; border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.42) !important; padding:10px; }
+</style>
+
+<section class="private-chat-page"><div class="dialog-header">
     <a href="{{ url_for('chat_sibiria') }}">←</a>
     <a href="{{ url_for('user_profile', user_id=other_user.id) }}" 
        class="{% if other_user.role in ['owner', 'co_owner'] %}role-owner{% elif other_user.role == 'admin' %}role-admin{% elif other_user.role == 'moderator' %}role-moderator{% elif other_user.role == 'system' %}role-system{% else %}role-user{% endif %}" 
