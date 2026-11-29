@@ -1045,6 +1045,8 @@
 
         /* Native select is kept as the form value; its visible control is our glass picker. */
         .glass-select-wrap { position: relative; width: 100%; min-width: 0; }
+        .public-profile-actions .glass-select-wrap { width: auto; flex: 0 0 auto; }
+        .public-profile-actions .glass-select-trigger { min-width: 104px; }
         .glass-select-native {
             position: absolute !important; width: 1px !important; height: 1px !important;
             min-height: 1px !important; margin: 0 !important; padding: 0 !important;
@@ -1237,6 +1239,10 @@
 
                 const trigger = document.createElement('button');
                 trigger.type = 'button';
+                if (select.id) {
+                    trigger.id = select.id + '-glass-trigger';
+                    document.querySelectorAll('label[for="' + CSS.escape(select.id) + '"]').forEach(label => label.htmlFor = trigger.id);
+                }
                 trigger.className = 'glass-select-trigger';
                 trigger.setAttribute('aria-haspopup', 'listbox');
                 trigger.setAttribute('aria-expanded', 'false');
