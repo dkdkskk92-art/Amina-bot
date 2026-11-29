@@ -51,8 +51,13 @@ legacy_db_path = os.path.join(app.instance_path, "site.db")
 if not database_url and not os.path.exists(db_path) and os.path.isfile(legacy_db_path):
     temporary_db_path = os.path.join(DATA_DIR, ".site.db.migrating")
     try:
-        with sqlite3.connect(legacy_db_path) as source, sqlite3.connect(temporary_db_path) as destination:
+        source = sqlite3.connect(legacy_db_path)
+        destination = sqlite3.connect(temporary_db_path)
+        try:
             source.backup(destination)
+        finally:
+            destination.close()
+            source.close()
         os.replace(temporary_db_path, db_path)
         app.logger.info("Legacy database copied to persistent DATA_DIR.")
     except Exception:
