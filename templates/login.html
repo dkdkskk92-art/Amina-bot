@@ -1,22 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Вход{% endblock %}
+{% block title %}Войти в Amina-bot{% endblock %}
 {% block content %}
-<h1>Вход</h1>
-<form method="post">
-    <input name="username" placeholder="Логин" required>
-    <div style="position: relative;">
-        <input name="password" type="password" id="passLogin" placeholder="Пароль" required style="padding-right: 40px;">
-        <span onclick="togglePass('passLogin')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
-    </div>
-    <button type="submit">Войти</button>
-</form>
-<p style="text-align:center; margin-top:15px;">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
-
+<style>
+    .auth-page { width: min(100%, 430px); margin: auto; padding: 16px 0 28px; }
+    .auth-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 26px; text-align: center; }
+    .auth-mark { display: grid; width: 76px; height: 76px; place-items: center; margin-bottom: 12px; border-radius: 25px; color: white; background: linear-gradient(145deg,#aa9be9,#7662c7); box-shadow: 0 12px 28px rgba(105,86,180,.2); font: 700 40px var(--font-display); }
+    .auth-brand h1 { margin: 0; font: 700 40px/1.05 var(--font-display); }
+    .auth-brand p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .auth-form { padding: 22px; border: 1px solid rgba(255,255,255,.82); border-radius: 24px; background: rgba(255,255,255,.52); box-shadow: 0 8px 25px rgba(55,42,91,.06); }
+    .auth-form input { margin-bottom: 12px; }
+    .auth-password { position: relative; }
+    .auth-password input { padding-right: 54px; }
+    .auth-password .password-toggle { position: absolute; top: 3px; right: 3px; width: 43px; min-width: 43px; min-height: 43px; height: 43px; padding: 0; border: 0; color: var(--muted); background: transparent; box-shadow: none; font-size: 19px; }
+    .auth-form button[type="submit"] { margin-top: 5px; }
+    .auth-footer { margin: 18px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+    .auth-footer a { font-weight: 600; }
+</style>
+<section class="auth-page">
+    <header class="auth-brand">
+        <div class="auth-mark" aria-hidden="true">A</div>
+        <h1>Войти в Amina-bot</h1>
+        <p>Рады снова тебя видеть</p>
+    </header>
+    <form class="auth-form" method="post">
+        <input name="username" placeholder="Логин" autocomplete="username" required>
+            <div class="auth-password"><input name="password" type="password" id="passLogin" placeholder="Пароль" autocomplete="current-password" required><button type="button" class="password-toggle" onclick="togglePass('passLogin')" aria-label="Показать пароль">◉</button></div>
+        <button type="submit">Войти</button>
+    </form>
+    <p class="auth-footer">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+</section>
 <script>
 function togglePass(id) {
-    var x = document.getElementById(id);
-    if (x.type === "password") { x.type = "text"; } 
-    else { x.type = "password"; }
+    const field = document.getElementById(id);
+    if (field) field.type = field.type === "password" ? "text" : "password";
 }
 </script>
 {% endblock %}
