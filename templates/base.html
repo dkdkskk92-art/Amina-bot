@@ -323,6 +323,72 @@
             .bottom-nav { border-radius: 21px; padding: 6px; }
             .nav-item { min-height: 54px; font-size: 14px; }
         }
+
+        /* Unified styling for the remaining legacy page templates */
+        .card-content > div[style*="background: #ffffff"],
+        .card-content > div[style*="background:#ffffff"],
+        .card-content > div[style*="background: #fff"],
+        .card-content > div[style*="background:#fff"] {
+            border: 1px solid rgba(255,255,255,.82) !important;
+            border-radius: 22px !important;
+            background: rgba(255,255,255,.52) !important;
+            box-shadow: 0 8px 24px rgba(55,42,91,.055) !important;
+            overflow: hidden;
+        }
+        .card-content [style*="border: 1px solid rgba(0,0,0"],
+        .card-content [style*="border:1px solid rgba(0,0,0"],
+        .card-content [style*="border: 1px solid #eee"],
+        .card-content [style*="border:1px solid #eee"] {
+            border-color: var(--line) !important;
+            border-radius: 20px !important;
+        }
+        .card-content [style*="background: rgba(255, 255, 255"],
+        .card-content [style*="background:rgba(255,255,255"] {
+            background: rgba(255,255,255,.58) !important;
+        }
+        .card-content [style*="color: #666"],
+        .card-content [style*="color:#666"],
+        .card-content [style*="color: #555"],
+        .card-content [style*="color:#555"],
+        .card-content [style*="color: #888"],
+        .card-content [style*="color:#888"] { color: var(--muted) !important; }
+        .card-content hr { border: 0 !important; border-top: 1px solid var(--line) !important; }
+        .card-content .chat-list-item { min-height: 76px; }
+        .card-content .chat-list-item[style*="background: #ffffff"],
+        .card-content .chat-list-item[style*="background:#ffffff"] { background: transparent !important; }
+        .card-content .chat-list-item[style*="border-bottom"] { border-bottom-color: var(--line) !important; }
+        .card-content .chat-box > #chat-messages,
+        .card-content .chat-box > #dialog-messages {
+            border: 1px solid var(--line) !important;
+            border-radius: 20px !important;
+            background: rgba(255,255,255,.42) !important;
+        }
+        .card-content .message-item { border-bottom-color: var(--line) !important; }
+        .card-content .dialog-header { min-height: 48px; }
+        .card-content .dialog-header a:first-child {
+            display: grid; width: 40px; height: 40px; flex: 0 0 40px;
+            place-items: center; border-radius: 14px; background: var(--accent-soft);
+        }
+        .card-content .profile-row { border-bottom-color: var(--line) !important; }
+        .card-content .profile-row .label { font-size: 12px; }
+        .card-content .profile-row .value { font-size: 15px; }
+        .card-content .role-owner, .card-content .role-admin,
+        .card-content .role-moderator, .card-content .role-user { font-weight: 600; }
+        .card-content .chat-form button { flex: 0 0 48px; }
+        .card-content .chat-form input { min-width: 0; }
+        .card-content [onclick*="showForm"] { cursor: pointer; }
+        .card-content [onclick*="showForm"]:hover { background: rgba(255,255,255,.72) !important; }
+        .card-content .admin-panel, .card-content .support-panel {
+            padding: 18px; border: 1px solid var(--line); border-radius: 22px;
+            background: rgba(255,255,255,.5);
+        }
+        @media (max-width: 520px) {
+            .card-content [style*="padding: 20px"] { padding: 15px !important; }
+            .card-content [style*="width: 220px"] { width: 112px !important; height: 112px !important; }
+            .card-content .chat-avatar { flex-basis: 44px; width: 44px; height: 44px; }
+            .card-content .msg-bubble { max-width: 90%; }
+        }
+
     </style>tml>
 <html lang="ru">
 <head>
