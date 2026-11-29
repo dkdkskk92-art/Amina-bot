@@ -481,6 +481,17 @@
             if (action.origin !== window.location.origin) return;
 
             event.preventDefault();
+            if (method === 'POST' && !form.querySelector('input[name="_csrf_token"]')) {
+                const token = document.querySelector('meta[name="csrf-token"]')?.content;
+                if (token) {
+                    const hiddenToken = document.createElement('input');
+                    hiddenToken.type = 'hidden';
+                    hiddenToken.name = '_csrf_token';
+                    hiddenToken.value = token;
+                    form.appendChild(hiddenToken);
+                }
+            }
+
             const data = new FormData(form, event.submitter);
             if (method === 'GET') {
                 for (const [key, value] of data.entries()) {
