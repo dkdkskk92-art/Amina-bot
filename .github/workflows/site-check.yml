@@ -2,7 +2,7 @@ name: Site checks
 
 on:
   push:
-    branches: [site-redesign-complete]
+    branches: [main, site-redesign-complete]
   pull_request:
     branches: [main]
 
@@ -22,17 +22,59 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Compile Python
         run: python -m compileall -q .
-      - name: Check templates and public pages
+      - name: Check templates, public pages and avatar upload security
         run: |
           python - <<'PY'
-          from app import app
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image
+          from app import app, db, User, AVATAR_FOLDER
+
           app.config.update(TESTING=True)
           with app.app_context():
               for name in app.jinja_env.list_templates():
                   app.jinja_env.get_template(name)
+
           client = app.test_client()
           for path in ("/", "/login", "/register"):
               response = client.get(path)
               assert response.status_code == 200, (path, response.status_code)
-          print("Templates compiled; public pages returned HTTP 200.")
+
+          with app.app_context():
+              user = User(username="AvatarTest", role="user")
+              user.set_password("TestPassword123")
+              db.session.add(user)
+              db.session.commit()
+              user_id = user.id
+
+          with client.session_transaction() as session:
+              csrf = session["_csrf_token"]
+              session["user_id"] = user_id
+
+          image_data = BytesIO()
+          Image.new("RGB", (640, 480), "purple").save(image_data, format="JPEG")
+          image_data.seek(0)
+          response = client.post(
+              "/profile/avatar",
+              data={"_csrf_token": csrf, "avatar": (image_data, "avatar.jpg")},
+              content_type="multipart/form-data",
+          )
+          assert response.status_code == 302, response.status_code
+
+          avatar_path = Path(AVATAR_FOLDER) / f"{user_id}.webp"
+          assert avatar_path.is_file(), "Avatar was not saved"
+          with Image.open(avatar_path) as avatar:
+              assert avatar.format == "WEBP" and avatar.size == (256, 256)
+
+          response = client.get(f"/avatars/{user_id}")
+          assert response.status_code == 200
+          assert response.headers.get("X-Content-Type-Options") == "nosniff"
+
+          response = client.post(
+              "/profile/avatar",
+              data={"_csrf_token": csrf, "avatar": (BytesIO(b"<script>alert(1)</script>"), "fake.png")},
+              content_type="multipart/form-data",
+          )
+          assert response.status_code == 302
+          print("Templates, public pages and safe avatar upload checks passed.")
           PY
