@@ -10,10 +10,11 @@ from sqlalchemy import or_, and_, text
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
-    session, flash, jsonify
+    session, flash, jsonify, send_from_directory
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_sqlalchemy import SQLAlchemy
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 # ============================================================
 # Константы и Конфигурация
@@ -37,10 +38,13 @@ DATA_DIR = os.path.abspath(os.environ.get("DATA_DIR", "/app/data"))
 os.makedirs(DATA_DIR, exist_ok=True)
 app.config["DATA_DIR"] = DATA_DIR
 
-# Каталог для будущих пользовательских загрузок.
+# Пользовательские загрузки хранятся вне static и не исполняются веб-сервером.
 UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+AVATAR_FOLDER = os.path.join(UPLOAD_FOLDER, "avatars")
+os.makedirs(AVATAR_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
+Image.MAX_IMAGE_PIXELS = 20_000_000
 
 database_url = os.environ.get("DATABASE_URL")
 db_path = os.path.join(DATA_DIR, "site.db")
@@ -339,6 +343,58 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+@app.route("/avatars/<int:user_id>")
+def avatar_image(user_id):
+    # Отдаём только заранее перекодированный WebP с фиксированным именем.
+    filename = f"{user_id}.webp"
+    if not os.path.isfile(os.path.join(AVATAR_FOLDER, filename)):
+        return "", 404
+    response = send_from_directory(AVATAR_FOLDER, filename, mimetype="image/webp", max_age=3600)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return response
+
+@app.route("/profile/avatar", methods=["POST"])
+def upload_avatar():
+    user = get_current_user()
+    if not user:
+        return redirect(url_for("login"))
+    if user.is_banned:
+        session.clear()
+        return redirect(url_for("login"))
+
+    uploaded = request.files.get("avatar")
+    if not uploaded or not uploaded.filename:
+        flash("Выбери изображение для аватарки.", "error")
+        return redirect(url_for("profile"))
+
+    try:
+        raw = uploaded.stream.read(3 * 1024 * 1024 + 1)
+        if not raw or len(raw) > 3 * 1024 * 1024:
+            raise ValueError("Размер файла должен быть не больше 3 МБ.")
+
+        from io import BytesIO
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Поддерживаются только JPG, PNG и WebP.")
+            source.verify()
+
+        with Image.open(BytesIO(raw)) as source:
+            if source.width < 32 or source.height < 32 or source.width * source.height > 20_000_000:
+                raise ValueError("Недопустимые размеры изображения.")
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            image = ImageOps.fit(image, (256, 256), method=Image.Resampling.LANCZOS)
+            temporary_path = os.path.join(AVATAR_FOLDER, f".{user.id}.tmp")
+            final_path = os.path.join(AVATAR_FOLDER, f"{user.id}.webp")
+            image.save(temporary_path, format="WEBP", quality=78, method=5)
+            os.replace(temporary_path, final_path)
+
+        flash("Аватарка обновлена.", "success")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError) as error:
+        flash(str(error) if isinstance(error, ValueError) else "Не удалось прочитать изображение. Выбери обычный JPG, PNG или WebP.", "error")
+
+    return redirect(url_for("profile"))
+
 @app.route("/profile", methods=["GET", "POST"])
 def profile():
     user = get_current_user()
@@ -365,7 +421,8 @@ def profile():
                 db.session.commit()
                 flash("Пароль успешно изменён!", "success")
         return redirect(url_for("profile"))
-    return render_template("profile.html", user=user)
+    avatar_exists = os.path.isfile(os.path.join(AVATAR_FOLDER, f"{user.id}.webp"))
+    return render_template("profile.html", user=user, avatar_exists=avatar_exists)
 
 @app.route("/user/<int:user_id>")
 def user_profile(user_id):
