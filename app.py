@@ -438,7 +438,8 @@ def user_profile(user_id):
         "moderator": (actor.id == 1 or actor.role in ["co_owner", "admin"]) and target.role in ["user", "moderator"],
         "co_owner": actor.id == 1 and target.id != 1
     }
-    return render_template("user_profile.html", target=target, perms=perms, now=now_krasnoyarsk())
+    avatar_exists = os.path.isfile(os.path.join(AVATAR_FOLDER, f"{target.id}.webp"))
+    return render_template("user_profile.html", target=target, perms=perms, now=now_krasnoyarsk(), avatar_exists=avatar_exists)
 
 @app.route("/user/<int:user_id>/action", methods=["POST"])
 def user_action(user_id):
