@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SECRET_KEY: test-only-secret-key
-      DATA_DIR: ${{ runner.temp }}/amina-test-data
+      DATA_DIR: ${{ github.workspace }}/.test-data
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
