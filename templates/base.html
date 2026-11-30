@@ -5,14 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}Сайт{% endblock %}</title>
     <meta name="csrf-token" content="{{ csrf_token }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;700&family=Shantell+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
     <style>
-        @font-face {
-            font-family: "MyFont";
-            src: url("{{ url_for('static', filename='fonts/myfont.ttf') }}") format("truetype");
-            font-display: swap;
-        }
-        
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+         :root { --font-ui: 'Shantell Sans', system-ui, sans-serif; --font-display: 'Caveat', cursive; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         
         body {
             font-family: var(--font-ui);
@@ -143,8 +141,7 @@
             box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255,255,255,0.9);
         }
 
-        .nav-item { 
-            display: flex; 
+        .nav-item { font-family: var(--font-ui); display: flex; 
             flex-direction: column; 
             align-items: center; 
             justify-content: center; 
@@ -231,11 +228,11 @@
         .msg-row:not(.mine) .msg-bubble { background: rgba(255, 255, 255, 0.7); color: #000; border-bottom-left-radius: 4px; backdrop-filter: blur(5px); }
         .msg-row.mine .msg-bubble { background: rgba(0, 122, 255, 0.9); color: white; border-bottom-right-radius: 4px; }
 
-        .role-owner { font-family: var(--font-display); color: #FF3B30; font-weight: 600; }
-        .role-admin { font-family: var(--font-display); color: #FF9500; font-weight: 600; }
-        .role-moderator { font-family: var(--font-display); color: #5E5CE6; font-weight: 600; }
-        .role-user { font-family: var(--font-display); color: #34C759; font-weight: 600; }
-        .role-system { font-family: var(--font-display); color: #AF52DE; font-weight: 600; font-style: italic; }
+        .role-owner { font-family: var(--font-display); font-family: var(--font-display); color: #FF3B30; font-weight: 600; }
+        .role-admin { font-family: var(--font-display); font-family: var(--font-display); color: #FF9500; font-weight: 600; }
+        .role-moderator { font-family: var(--font-display); font-family: var(--font-display); color: #5E5CE6; font-weight: 600; }
+        .role-user { font-family: var(--font-display); font-family: var(--font-display); color: #34C759; font-weight: 600; }
+        .role-system { font-family: var(--font-display); font-family: var(--font-display); color: #AF52DE; font-weight: 600; font-style: italic; }
     
         /* Плавные переходы между страницами без резкого мигания */
         @view-transition {
