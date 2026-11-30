@@ -15,7 +15,7 @@
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         
         body {
-            font-family: "MyFont", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            font-family: var(--font-ui);
             background: url("{{ url_for('static', filename='images/bg.jpg') }}") no-repeat center center fixed;
             background-size: cover;
             
@@ -83,9 +83,9 @@
         /* =========================================
            ОФОРМЛЕНИЕ КОНТЕНТА
            ========================================= */
-        .card h1 { font-size: 26px; margin-bottom: 24px; text-align: center; font-weight: 700; color: #000; letter-spacing: -0.5px; flex-shrink: 0; }
+        .card h1 { font-family: var(--font-display); font-size: 34px; margin-bottom: 24px; text-align: center; font-weight: 700; color: #000; letter-spacing: -0.5px; flex-shrink: 0; }
         
-        input, textarea, select, button { font-family: inherit; font-size: 16px; width: 100%; outline: none; }
+        input, textarea, select, button { font-family: var(--font-ui); font-size: 16px; width: 100%; outline: none; }
         
         input, textarea, select {
             padding: 16px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 16px; 
@@ -119,8 +119,8 @@
         .profile-row { display: flex; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.1); }
         .profile-row:last-child { border-bottom: none; }
         
-        .label { color: #333; opacity: 0.7; font-weight: 500; font-size: 15px; }
-        .value { font-weight: 600; color: #000; font-size: 16px; }
+        .label { font-family: var(--font-ui); color: #333; opacity: 0.7; font-weight: 500; font-size: 15px; }
+        .value { font-family: var(--font-ui); font-weight: 600; color: #000; font-size: 16px; }
 
         /* =========================================
            НИЖНЕЕ МЕНЮ
@@ -231,11 +231,11 @@
         .msg-row:not(.mine) .msg-bubble { background: rgba(255, 255, 255, 0.7); color: #000; border-bottom-left-radius: 4px; backdrop-filter: blur(5px); }
         .msg-row.mine .msg-bubble { background: rgba(0, 122, 255, 0.9); color: white; border-bottom-right-radius: 4px; }
 
-        .role-owner { color: #FF3B30; font-weight: 600; }
-        .role-admin { color: #FF9500; font-weight: 600; }
-        .role-moderator { color: #5E5CE6; font-weight: 600; }
-        .role-user { color: #34C759; font-weight: 600; }
-        .role-system { color: #AF52DE; font-weight: 600; font-style: italic; }
+        .role-owner { font-family: var(--font-display); color: #FF3B30; font-weight: 600; }
+        .role-admin { font-family: var(--font-display); color: #FF9500; font-weight: 600; }
+        .role-moderator { font-family: var(--font-display); color: #5E5CE6; font-weight: 600; }
+        .role-user { font-family: var(--font-display); color: #34C759; font-weight: 600; }
+        .role-system { font-family: var(--font-display); color: #AF52DE; font-weight: 600; font-style: italic; }
     
         /* Плавные переходы между страницами без резкого мигания */
         @view-transition {
