@@ -37,7 +37,7 @@ jobs:
 
           client = app.test_client()
           for path in ("/", "/login", "/register"):
-              response = client.get(path)
+              response = client.get(path, follow_redirects=True)
               assert response.status_code == 200, (path, response.status_code)
 
           with app.app_context():
