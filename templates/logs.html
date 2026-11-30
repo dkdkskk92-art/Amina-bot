@@ -1,31 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Журнал действий{% endblock %}
 {% block content %}
-<style>
-    .logs-page { width:min(100%,620px); margin:auto; }
-    .logs-intro { margin:-8px 0 16px; color:var(--muted); font-size:12px; text-align:center; }
-    .logs-list { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(255,255,255,.48); }
-    .log-entry { padding:14px 16px; border-bottom:1px solid var(--line); }
-    .log-entry:last-child { border-bottom:0; }
-    .log-action { margin-top:4px; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
-    .log-time { margin-top:5px; color:var(--muted); font-size:11px; }
-    .logs-empty { padding:30px 15px; color:var(--muted); text-align:center; font-size:13px; }
-    .logs-back { width:100%; margin-top:16px; }
-</style>
-<section class="logs-page">
-    <h1>Журнал действий</h1>
-    <p class="logs-intro">Последние действия команды и модерации</p>
-    <div class="logs-list">
-        {% for log in logs %}
-        <article class="log-entry">
-            <b class="{% if log.user.role == 'owner' %}role-owner{% elif log.user.role == 'admin' %}role-admin{% elif log.user.role == 'moderator' %}role-moderator{% else %}role-user{% endif %}">{{ log.user.username }}</b>
-            <div class="log-action">{{ log.action }}</div>
-            <div class="log-time">{{ log.created_at.strftime("%d.%m.%Y · %H:%M") }}</div>
-        </article>
-        {% else %}
-        <div class="logs-empty">Записей пока нет.</div>
-        {% endfor %}
+<h1>Журнал действий</h1>
+<div style="max-height: 60vh; overflow-y: auto;">
+    {% for log in logs %}
+    <div style="border-bottom: 1px solid rgba(0,0,0,0.1); padding: 10px 0; font-size: 14px;">
+        <b class="{% if log.user.role == 'owner' %}role-owner{% elif log.user.role == 'admin' %}role-admin{% elif log.user.role == 'moderator' %}role-moderator{% else %}role-user{% endif %}">
+            {{ log.user.username }}
+        </b> 
+        <span style="color: #555;">{{ log.action }}</span>
+        <div style="font-size: 11px; color: #888; margin-top: 2px;">{{ log.created_at.strftime("%d.%m.%Y %H:%M") }}</div>
     </div>
-    <a href="{{ url_for('administration') }}" class="btn-secondary logs-back">← Вернуться в администрацию</a>
-</section>
+    {% else %}
+    <p style="text-align: center; color: #888; margin-top: 20px;">Логов пока нет.</p>
+    {% endfor %}
+</div>
+<div style="text-align: center; margin-top: 20px; margin-bottom: 10px;">
+    <a href="{{ url_for('administration') }}" class="btn-secondary" style="display:inline-block; padding: 10px 20px; border-radius: 14px; text-decoration: none; width: 100%; box-sizing: border-box;">← Вернуться в Администрацию</a>
+</div>
 {% endblock %}

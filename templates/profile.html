@@ -3,91 +3,126 @@
 
 {% block content %}
 <style>
-    .profile-page { width: min(100%, 560px); margin: 0 auto; }
-    .profile-hero { display: flex; flex-direction: column; align-items: center; padding: 8px 0 24px; text-align: center; }
-    .profile-avatar {
-        width: 104px; height: 104px; margin-bottom: 12px; border-radius: 32px; overflow: hidden;
-        background: linear-gradient(145deg, #aa9be9, #7662c7);
-        -webkit-mask: none; mask: none;
-        display: grid; place-items: center; color: white; font: 700 48px var(--font-display);
-        box-shadow: 0 12px 28px rgba(105,86,180,.2); object-fit: cover;
-    }
-    .avatar-upload { display:flex; flex-direction:column; align-items:center; gap:7px; margin-top:10px; }
-    .avatar-upload input { width:min(100%,260px); margin:0; padding:8px; font-size:12px; }
-    .avatar-upload button { min-height:38px; margin:0; padding:8px 16px; font-size:13px; }
-    .profile-hero .profile-name { margin: 0; color: var(--ink); font: 700 32px/1.05 var(--font-display); }
-    .profile-subtitle { margin-top: 6px; color: var(--muted); font-size: 12px; }
-    .profile-panel {
-        margin: 0 0 16px; padding: 18px;
-        border: 1px solid rgba(255,255,255,.82); border-radius: 22px;
+    .my-profile-card {
+        width: min(100%, 680px);
+        margin: 18px auto 28px;
+        padding: 34px 28px 30px;
+        box-sizing: border-box;
+        border: 1px solid rgba(255,255,255,.62);
+        border-radius: 38px;
         background: rgba(255,255,255,.48);
-        box-shadow: 0 7px 22px rgba(55,42,91,.045);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 8px 32px rgba(30,70,90,.10);
     }
-    .profile-panel h2 { margin: 0 0 12px; font: 500 22px/1.1 var(--font-display); }
-    .profile-field { display: grid; grid-template-columns: 105px minmax(0,1fr); align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-    .profile-field:last-of-type { border-bottom: 0; }
-    .profile-field label { color: var(--muted); font-size: 12px; }
-    .profile-field input, .profile-field select { margin: 0; padding: 11px 13px; font-size: 15px; }
-    .profile-static { text-align: right; overflow-wrap: anywhere; font-size: 15px; }
-    .profile-panel button { min-height: 44px; margin-top: 14px; font-size: 14px; }
-    .profile-panel .hint { margin: -4px 0 12px; color: var(--muted); font-size: 12px; }
-    @media (max-width: 420px) {
-        .profile-field { grid-template-columns: 1fr; gap: 6px; }
-        .profile-static { text-align: left; padding: 5px 2px; }
+    .my-profile-logo {
+        width: 220px;
+        height: 220px;
+        max-width: 65%;
+        margin: 0 auto 12px;
+        background: #111;
+        -webkit-mask: url("{{ url_for('static', filename='images/logo.png') }}") center / contain no-repeat;
+        mask: url("{{ url_for('static', filename='images/logo.png') }}") center / contain no-repeat;
+    }
+    .my-profile-brand {
+        margin: 0 0 38px;
+        text-align: center;
+        font-size: clamp(32px, 7vw, 54px);
+        font-weight: 400;
+        letter-spacing: 2px;
+    }
+    .my-profile-heading {
+        margin: 0 0 48px;
+        text-align: center;
+        font-size: 27px;
+        font-weight: 600;
+    }
+    .my-profile-form { width: 100%; }
+    .my-profile-row {
+        display: grid;
+        grid-template-columns: minmax(90px, 1fr) minmax(0, 1.45fr);
+        align-items: center;
+        gap: 18px;
+        padding: 18px 0;
+        border-bottom: 1px solid rgba(40,55,65,.16);
+    }
+    .my-profile-row label,
+    .my-profile-label {
+        color: rgba(35,45,55,.58);
+        font-size: 15px;
+    }
+    .my-profile-value,
+    .my-profile-row input,
+    .my-profile-row select {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 15px 18px;
+        border: 1px solid rgba(255,255,255,.75);
+        border-radius: 28px;
+        background: rgba(255,255,255,.38);
+        color: #171717;
+        font: inherit;
+        outline: none;
+    }
+    .my-profile-value {
+        border-color: transparent;
+        background: transparent;
+        text-align: right;
+        font-weight: 600;
+    }
+    .my-profile-save {
+        display: block;
+        width: 100%;
+        margin-top: 18px;
+        padding: 15px 20px;
+        border: 1px solid rgba(255,255,255,.85);
+        border-radius: 30px;
+        background: rgba(255,255,255,.38);
+        color: #171717;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .my-profile-save:hover { background: rgba(255,255,255,.62); }
+    @media (max-width: 480px) {
+        .my-profile-card { padding: 26px 20px 24px; border-radius: 32px; }
+        .my-profile-row { grid-template-columns: 1fr; gap: 8px; }
+        .my-profile-value { text-align: left; padding-left: 8px; }
+        .my-profile-heading { margin-bottom: 34px; }
     }
 </style>
 
-<section class="profile-page">
-    <header class="profile-hero">
-        {% if avatar_exists %}
-            <img class="profile-avatar" src="{{ url_for('avatar_image', user_id=user.id) }}" alt="Аватарка {{ user.username }}">
-        {% else %}
-            <div class="profile-avatar" aria-hidden="true">{{ (user.username or '?')[0]|upper }}</div>
-        {% endif %}
-        <form class="avatar-upload" method="post" action="{{ url_for('upload_avatar') }}" enctype="multipart/form-data">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required>
-            <button type="submit" class="btn-secondary">Загрузить аватарку</button>
-            <span class="hint">JPG, PNG или WebP · до 3 МБ · после обработки 256 × 256</span>
-        </form>
-        <h1 class="profile-name">{{ user.username }}</h1>
-        <p class="profile-subtitle">Личный профиль · ID {{ user.id }}</p>
-    </header>
+<section class="my-profile-card">
+    <div class="my-profile-logo" aria-label="Логотип"></div>
+    <h1 class="my-profile-heading">МОЙ ПРОФИЛЬ</h1>
 
-    <section class="profile-panel">
-        <h2>Личная информация</h2>
-        <form method="post" action="{{ url_for('profile') }}">
-            <input type="hidden" name="action" value="update_info">
-            <div class="profile-field">
-                <span class="profile-field-label">Имя</span>
-                <span class="profile-static">{{ user.username }}</span>
-            </div>
-            <div class="profile-field">
-                <label for="lastname">Фамилия</label>
-                <input id="lastname" type="text" name="lastname" value="{{ user.lastname or '' }}" placeholder="Введите фамилию" maxlength="32">
-            </div>
-            <div class="profile-field">
-                <label for="gender">Пол</label>
-                <select id="gender" name="gender">
-                    <option value="" {% if not user.gender %}selected{% endif %}>Не указан</option>
-                    <option value="Мужской" {% if user.gender == 'Мужской' %}selected{% endif %}>Мужской</option>
-                    <option value="Женский" {% if user.gender == 'Женский' %}selected{% endif %}>Женский</option>
-                </select>
-            </div>
-            <button type="submit">Сохранить профиль</button>
-        </form>
-    </section>
+    <form class="my-profile-form" method="post" action="">
+        {# Если в проекте используется Flask-WTF, раскомментируйте следующую строку: #}
+        {# {{ form.csrf_token }} #}
 
-    <section class="profile-panel">
-        <h2>Безопасность</h2>
-        <p class="hint">Для смены пароля сначала укажи текущий пароль.</p>
-        <form method="post" action="{{ url_for('profile') }}">
-            <input type="hidden" name="action" value="change_password">
-            <input type="password" name="old_password" placeholder="Текущий пароль" autocomplete="current-password" required>
-            <input type="password" name="new_password" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" minlength="12" required>
-            <input type="password" name="new_password2" placeholder="Повтори новый пароль" autocomplete="new-password" minlength="12" required>
-            <button type="submit" class="btn-secondary">Изменить пароль</button>
-        </form>
-    </section>
+        <div class="my-profile-row">
+            <span class="my-profile-label">Имя</span>
+            <span class="my-profile-value">{{ user.username }}</span>
+        </div>
+
+        <div class="my-profile-row">
+            <label for="lastname">Фамилия</label>
+            <input id="lastname" type="text" name="lastname"
+                   value="{{ user.lastname or '' }}" placeholder="Введите фамилию"
+                   maxlength="100">
+        </div>
+
+        <div class="my-profile-row">
+            <label for="gender">Пол</label>
+            <select id="gender" name="gender">
+                <option value="" {% if not user.gender %}selected{% endif %}>Не указан</option>
+                <option value="Мужской" {% if user.gender == 'Мужской' %}selected{% endif %}>Мужской</option>
+                <option value="Женский" {% if user.gender == 'Женский' %}selected{% endif %}>Женский</option>
+            </select>
+        </div>
+
+        <button class="my-profile-save" type="submit">СОХРАНИТЬ ПРОФИЛЬ</button>
+    </form>
 </section>
 {% endblock %}

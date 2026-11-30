@@ -1,16 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Сибирия | медиа
-{% endblock %}
+{% block title %}Сибирия | медиа{% endblock %}
 {% block content %}
-
-<style>
-    .media-chat-page { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; }
-    .media-chat-page #chat-messages { flex:1; min-height:0; border:1px solid var(--line) !important; border-radius:20px !important; background:rgba(255,255,255,.42) !important; }
-    .media-chat-page #reply-preview { border:1px solid var(--line); border-left:3px solid var(--accent) !important; border-radius:14px !important; }
-    .pinned-messages { padding:12px 14px; margin-bottom:12px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:16px; background:rgba(255,255,255,.55); font-size:13px; }
-</style>
-
-<section class="media-chat-page"><div class="dialog-header">
+<div class="dialog-header">
     <a href="{{ url_for('chat_sibiria') }}">←</a>
     <h2>Сибирия | медиа</h2>
 </div>

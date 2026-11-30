@@ -1,40 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Создать аккаунт{% endblock %}
+{% block title %}Регистрация{% endblock %}
 {% block content %}
-<style>
-    .auth-page { width: min(100%, 430px); margin: auto; padding: 16px 0 28px; }
-    .auth-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 26px; text-align: center; }
-    .auth-mark { display: grid; width: 76px; height: 76px; place-items: center; margin-bottom: 12px; border-radius: 25px; color: white; background: linear-gradient(145deg,#aa9be9,#7662c7); box-shadow: 0 12px 28px rgba(105,86,180,.2); font: 700 40px var(--font-display); }
-    .auth-brand h1 { margin: 0; font: 700 40px/1.05 var(--font-display); }
-    .auth-brand p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-    .auth-form { padding: 22px; border: 1px solid rgba(255,255,255,.82); border-radius: 24px; background: rgba(255,255,255,.52); box-shadow: 0 8px 25px rgba(55,42,91,.06); }
-    .auth-form input { margin-bottom: 12px; }
-    .auth-password { position: relative; }
-    .auth-password input { padding-right: 54px; }
-    .auth-password .password-toggle { position: absolute; top: 3px; right: 3px; width: 43px; min-width: 43px; min-height: 43px; height: 43px; padding: 0; border: 0; color: var(--muted); background: transparent; box-shadow: none; font-size: 19px; }
-    .auth-form button[type="submit"] { margin-top: 5px; }
-    .auth-footer { margin: 18px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
-    .auth-footer a { font-weight: 600; }
-</style>
-<section class="auth-page">
-    <header class="auth-brand">
-        <div class="auth-mark" aria-hidden="true">A</div>
-        <h1>Создать аккаунт</h1>
-        <p>Заполни данные, чтобы присоединиться</p>
-    </header>
-    <form class="auth-form" method="post">
-        <input name="username" placeholder="Имя (логин)" value="{{ username or '' }}" autocomplete="username" maxlength="32" required>
-            <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}" maxlength="32">
-            <div class="auth-password"><input name="password" type="password" id="pass1" placeholder="Пароль (от 12 символов)" autocomplete="new-password" minlength="12" required><button type="button" class="password-toggle" onclick="togglePass('pass1')" aria-label="Показать пароль">◉</button></div>
-            <div class="auth-password"><input name="password2" type="password" id="pass2" placeholder="Повтори пароль" autocomplete="new-password" minlength="12" required><button type="button" class="password-toggle" onclick="togglePass('pass2')" aria-label="Показать пароль">◉</button></div>
-        <button type="submit">Создать аккаунт</button>
-    </form>
-    <p class="auth-footer">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
-</section>
+<h1>Регистрация</h1>
+<form method="post">
+    <input name="username" placeholder="Имя (Логин)" value="{{ username or '' }}" required>
+    <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}">
+    
+    <div style="position: relative;">
+        <input name="password" type="password" id="pass1" placeholder="Пароль (мин. 12 символов)" required style="padding-right: 40px;">
+        <span onclick="togglePass('pass1')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
+    </div>
+    
+    <div style="position: relative;">
+        <input name="password2" type="password" id="pass2" placeholder="Повтори пароль" required style="padding-right: 40px;">
+        <span onclick="togglePass('pass2')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
+    </div>
+    
+    <button type="submit">Создать аккаунт</button>
+</form>
+<p style="text-align:center; margin-top:15px;">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+
 <script>
 function togglePass(id) {
-    const field = document.getElementById(id);
-    if (field) field.type = field.type === "password" ? "text" : "password";
+    var x = document.getElementById(id);
+    if (x.type === "password") { x.type = "text"; } 
+    else { x.type = "password"; }
 }
 </script>
 {% endblock %}
