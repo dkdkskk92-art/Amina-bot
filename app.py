@@ -162,6 +162,14 @@ class HelpMessage(db.Model):
     user = db.relationship('User', foreign_keys=[user_id])
     admin = db.relationship('User', foreign_keys=[admin_id])
 
+class MasterCategory(db.Model):
+    __tablename__ = "master_categories"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False, unique=True)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=now_krasnoyarsk, nullable=False)
+
+
 class Master(db.Model):
     __tablename__ = "masters"
     id = db.Column(db.Integer, primary_key=True)
@@ -170,6 +178,8 @@ class Master(db.Model):
     link = db.Column(db.String(500), nullable=True)
     phone = db.Column(db.String(40), nullable=True)
     avatar = db.Column(db.String(255), nullable=True)
+    category_id = db.Column(db.Integer, db.ForeignKey('master_categories.id'), nullable=True)
+    category = db.relationship('MasterCategory', backref='masters')
     created_at = db.Column(db.DateTime, default=now_krasnoyarsk, nullable=False)
     updated_at = db.Column(db.DateTime, default=now_krasnoyarsk, onupdate=now_krasnoyarsk, nullable=False)
 
@@ -201,6 +211,22 @@ with app.app_context():
     except: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE masters ADD COLUMN phone VARCHAR(40)")); db.session.commit()
     except: db.session.rollback()
+    try: db.session.execute(text("ALTER TABLE masters ADD COLUMN category_id INTEGER REFERENCES master_categories(id)")); db.session.commit()
+    except: db.session.rollback()
+
+    default_master_categories = ["Мир Мастера", "Мир духа и тела", "Мир лошадок", "Мир женщины", "Мир творчества"]
+    for category_position, category_name in enumerate(default_master_categories):
+        category = MasterCategory.query.filter_by(name=category_name).first()
+        if not category:
+            category = MasterCategory(name=category_name, position=category_position)
+            db.session.add(category)
+        else:
+            category.position = category_position
+    db.session.commit()
+    first_master_category = MasterCategory.query.order_by(MasterCategory.position.asc(), MasterCategory.id.asc()).first()
+    if first_master_category:
+        Master.query.filter(Master.category_id.is_(None)).update({Master.category_id: first_master_category.id}, synchronize_session=False)
+        db.session.commit()
 
     system_user = db.session.get(User, 777)
     if not system_user:
@@ -1001,7 +1027,8 @@ def health():
 # Каталог мастеров. Изменять данные и загружать изображения может только ID 1.
 def master_json(item):
     return {"id":item.id,"full_name":item.full_name,"description":item.description or "",
-            "link":item.link or "","phone":item.phone or "","avatar":item.avatar or ""}
+            "link":item.link or "","phone":item.phone or "","avatar":item.avatar or "",
+            "category_id":item.category_id}
 
 def require_master_admin():
     actor=get_current_user()
@@ -1020,6 +1047,47 @@ def valid_master_phone(value):
     if value and (len(value)>40 or not re.fullmatch(r"[+0-9() .-]+",value) or sum(ch.isdigit() for ch in value)<5):
         raise ValueError("Проверь номер телефона: используй цифры, +, пробелы, скобки или дефисы")
     return value
+
+def master_category_json(item):
+    return {"id":item.id,"name":item.name,"position":item.position}
+
+@app.route("/api/master-categories",methods=["GET","POST"])
+def api_master_categories():
+    if request.method == "GET":
+        if not get_current_user():return jsonify({"error":"Требуется авторизация"}),401
+        items=MasterCategory.query.order_by(MasterCategory.position.asc(),MasterCategory.id.asc()).all()
+        return jsonify([master_category_json(x) for x in items])
+    actor,error=require_master_admin()
+    if error:return error
+    data=request.get_json(silent=True) or {}
+    name=(data.get("name") or "").strip()
+    if not name or len(name)>80:return jsonify({"error":"Название раздела должно содержать от 1 до 80 символов"}),400
+    if MasterCategory.query.filter(db.func.lower(MasterCategory.name)==name.lower()).first():
+        return jsonify({"error":"Раздел с таким названием уже существует"}),409
+    position=(db.session.query(db.func.max(MasterCategory.position)).scalar() or -1)+1
+    item=MasterCategory(name=name,position=position)
+    db.session.add(item);db.session.commit()
+    return jsonify(master_category_json(item)),201
+
+@app.route("/api/master-categories/<int:category_id>",methods=["PATCH","DELETE"])
+def api_master_category_item(category_id):
+    actor,error=require_master_admin()
+    if error:return error
+    item=db.session.get(MasterCategory,category_id)
+    if not item:return jsonify({"error":"Раздел не найден"}),404
+    if request.method == "PATCH":
+        data=request.get_json(silent=True) or {}
+        name=(data.get("name") or "").strip()
+        if not name or len(name)>80:return jsonify({"error":"Название раздела должно содержать от 1 до 80 символов"}),400
+        duplicate=MasterCategory.query.filter(db.func.lower(MasterCategory.name)==name.lower(),MasterCategory.id!=item.id).first()
+        if duplicate:return jsonify({"error":"Раздел с таким названием уже существует"}),409
+        item.name=name;db.session.commit()
+        return jsonify(master_category_json(item))
+    if MasterCategory.query.count()<=1:return jsonify({"error":"Нельзя удалить последний раздел. Сначала создайте другой."}),409
+    if Master.query.filter_by(category_id=item.id).first():
+        return jsonify({"error":"В этом разделе ещё есть мастера. Сначала переместите их в другой раздел."}),409
+    db.session.delete(item);db.session.commit()
+    return jsonify({"ok":True})
 
 @app.route("/api/masters",methods=["GET"])
 def api_masters_list():
@@ -1075,7 +1143,13 @@ def api_master_create():
     if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
     if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
     if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
-    item=Master(full_name=name,description=description,link=link,phone=phone,avatar=avatar or None)
+    try:
+        category_id=int(data.get("category_id") or 0)
+    except (TypeError,ValueError):
+        return jsonify({"error":"Выбери раздел для мастера"}),400
+    category=db.session.get(MasterCategory,category_id)
+    if not category:return jsonify({"error":"Выбранный раздел не найден"}),400
+    item=Master(full_name=name,description=description,link=link,phone=phone,avatar=avatar or None,category_id=category.id)
     db.session.add(item);db.session.commit()
     return jsonify(master_json(item)),201
 
@@ -1096,8 +1170,15 @@ def api_master_update(master_id):
     if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
     if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
     if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
+    try:
+        category_id=int(data.get("category_id",item.category_id) or 0)
+    except (TypeError,ValueError):
+        return jsonify({"error":"Выбери раздел для мастера"}),400
+    category=db.session.get(MasterCategory,category_id)
+    if not category:return jsonify({"error":"Выбранный раздел не найден"}),400
     old=item.avatar
     item.full_name,item.description,item.link,item.phone,item.avatar=name,description,link,phone,avatar or None
+    item.category_id=category.id
     db.session.commit()
     if old and old!=item.avatar:
         old_name=os.path.basename(old)
