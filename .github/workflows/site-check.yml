@@ -2,7 +2,7 @@ name: Site checks
 
 on:
   push:
-    branches: [main, site-redesign-complete]
+    branches: [main, site-redesign-complete, security-hardening]
   pull_request:
     branches: [main]
 
