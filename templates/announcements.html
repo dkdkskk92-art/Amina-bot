@@ -45,6 +45,12 @@
         return 'role-user';
     }
 
+        function showMenuEncoded(event, encoded) {
+        const binary = atob(encoded);
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        const message = JSON.parse(new TextDecoder().decode(bytes));
+        showMenu(event, message);
+    }
     function showMenu(e, msg) {
         e.stopPropagation();
         currentActionMsg = msg;
@@ -91,7 +97,7 @@
                             <a href="/user/${msg.user_id}" class="message-author ${getRoleClass(msg.role)}">${msg.username} ${msg.lastname || ''}</a>
                             <span class="message-time">${msg.time}</span>
                         </div>
-                        ${canManage ? `<button onclick='showMenu(event, ${JSON.stringify(msg).replace(/'/g, "&#39;")})' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; line-height: 1; display: flex; align-items: flex-start; justify-content: flex-end;">⋮</button>` : '<div></div>'}
+                        ${canManage ? `<button onclick='showMenuEncoded(event, "${btoa(unescape(encodeURIComponent(JSON.stringify(msg))))}")' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; line-height: 1; display: flex; align-items: flex-start; justify-content: flex-end;">⋮</button>` : '<div></div>'}
                         <div style="grid-column: 1 / -1; color: #333; margin-top: 4px; font-size: 14px; word-break: break-word;">
                             ${pinnedHtml}${msg.text}
                         </div>
