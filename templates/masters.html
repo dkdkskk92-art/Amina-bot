@@ -5,17 +5,20 @@
 .masters-shell{width:min(100%,680px);margin:0 auto}.masters-heading{margin:4px 0 20px!important}.masters-toolbar{display:flex;justify-content:center;margin:0 0 18px}.masters-add{width:auto;min-width:190px;padding:12px 22px;background:rgba(255,132,0,.18);color:#b95d00;border-color:rgba(255,132,0,.38)}
 /* На этой вкладке нижняя навигация использует тот же Caveat, что и заголовок */
 .bottom-nav .nav-item{font-family:var(--font-display);font-size:15px;font-weight:600;line-height:1.05;letter-spacing:.1px}
-.masters-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.master-card{width:100%;min-width:0;padding:14px;border-radius:30px;border:1px solid rgba(255,255,255,.82);background:linear-gradient(135deg,rgba(255,255,255,.53),rgba(226,235,255,.25));backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);box-shadow:0 12px 32px rgba(37,61,111,.12),inset 0 1px 0 rgba(255,255,255,.8);color:#171923;display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:16px;text-align:left}
-.master-card-avatar{width:112px;height:112px;min-width:0;aspect-ratio:1;border-radius:24px;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.85);font:700 34px var(--font-display);color:#242424;box-shadow:0 5px 16px rgba(30,50,90,.12)}
-.master-card-avatar img{width:100%;height:100%;object-fit:cover}
-.master-card-content{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.master-card-name{display:inline;max-width:100%;font:700 clamp(25px,6vw,32px)/1.08 var(--font-display);color:#171923;text-decoration:none;overflow-wrap:anywhere;word-break:normal}
+.masters-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.master-card{width:100%;min-width:0;padding:16px;border-radius:30px;border:1px solid rgba(255,255,255,.82);background:linear-gradient(135deg,rgba(255,255,255,.53),rgba(226,235,255,.25));backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);box-shadow:0 12px 32px rgba(37,61,111,.12),inset 0 1px 0 rgba(255,255,255,.8);color:#171923;display:flex;flex-direction:column;gap:14px;text-align:left}
+.master-card-name{display:block;width:100%;min-width:0;padding:10px 14px;border:1px solid rgba(255,255,255,.88);border-radius:22px;background:rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);font:700 clamp(25px,5vw,34px)/1.08 var(--font-display);color:#171923;text-align:center;text-decoration:none;overflow-wrap:anywhere;word-break:normal}
 .master-card-name.has-link{color:#0867c8;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-.master-card-description{max-width:100%;font:400 15px/1.35 var(--font-ui);white-space:pre-wrap;overflow-wrap:anywhere;color:rgba(25,29,39,.86)}
-.master-card-phone{display:inline-flex;align-items:center;gap:8px;color:#0867c8;text-decoration:none;font:500 16px/1.25 var(--font-ui);overflow-wrap:anywhere;max-width:100%}
-.master-card-phone svg,.master-card-link-icon{width:19px;height:19px;flex:none}
+.master-card-body{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:stretch;gap:14px;min-width:0}
+.master-card-avatar{width:100%;height:auto;min-width:0;aspect-ratio:1/1;border-radius:25px;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.85);font:700 34px var(--font-display);color:#242424;box-shadow:0 5px 16px rgba(30,50,90,.12)}
+.master-card-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.master-card-content{min-width:0;min-height:100%;padding:14px;border:1px solid rgba(255,255,255,.82);border-radius:25px;background:rgba(255,255,255,.27);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.master-card-description{width:100%;max-width:100%;font:400 15px/1.4 var(--font-ui);white-space:pre-wrap;overflow-wrap:anywhere;color:rgba(25,29,39,.9)}
+.master-card-phone{display:inline-flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.65);color:#0867c8;text-decoration:none;font:500 16px/1.25 var(--font-ui);overflow-wrap:anywhere;max-width:100%}
+.master-card-phone svg{width:19px;height:19px;flex:none}
 .master-card-admin{display:flex;gap:8px;width:100%;margin-top:5px}.master-card-admin button{width:auto;flex:1;padding:8px 10px;font-size:13px}
+@media(max-width:600px){.master-card{padding:12px;gap:12px;border-radius:26px}.master-card-body{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:10px}.master-card-avatar{aspect-ratio:4/6;border-radius:20px}.master-card-content{padding:11px;border-radius:20px;gap:8px}.master-card-name{font-size:clamp(23px,6.2vw,29px);padding:9px 10px}.master-card-description{font-size:14px}.master-card-phone{font-size:14px}.master-card-admin button{font-size:12px;padding:8px 6px}}
+@media(max-width:360px){.master-card{padding:9px}.master-card-body{gap:8px}.master-card-content{padding:9px}.master-card-name{font-size:23px}.master-card-description{font-size:13px}}
 .masters-empty{text-align:center;padding:42px 12px;color:rgba(25,30,35,.68)}.masters-empty-icon{font-size:54px;margin-bottom:12px}
 .master-editor-backdrop{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;padding:18px;background:rgba(20,25,32,.38);backdrop-filter:blur(10px)}.master-editor-backdrop.hidden{display:none}
 .master-editor{width:min(100%,520px);max-height:88dvh;overflow:auto;padding:22px;border-radius:28px;background:rgba(245,247,249,.9);border:1px solid rgba(255,255,255,.85);box-shadow:0 22px 70px rgba(0,0,0,.25);color:#171717}.master-editor h2{font:700 30px var(--font-display);text-align:center;margin-bottom:14px}.master-editor label{display:block;margin:12px 0 6px;color:#42464c;font-weight:600}
@@ -46,7 +49,7 @@ function card(m){
  const phone=m.phone?'<a class="master-card-phone" href="'+esc(phoneHref(m.phone))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.35 1.84.58 2.8.7A2 2 0 0 1 22 16.92z"/></svg><span>'+esc(m.phone)+'</span></a>':'';
  const description=m.description?'<div class="master-card-description">'+esc(m.description)+'</div>':'';
  const admin=canManage?'<div class="master-card-admin"><button type="button" class="btn-secondary" data-action="edit" data-id="'+m.id+'">Изменить</button><button type="button" class="btn-danger" data-action="delete" data-id="'+m.id+'">Удалить</button></div>':'';
- return '<article class="master-card">'+avatar(m)+'<div class="master-card-content">'+name+phone+description+admin+'</div></article>';
+ return '<article class="master-card"><div class="master-card-name-row">'+name+'</div><div class="master-card-body">'+avatar(m)+'<div class="master-card-content">'+description+phone+admin+'</div></div></article>';
 }
 function catalog(){el('mastersGrid').innerHTML=masters.map(card).join('');el('mastersEmpty').hidden=masters.length!==0;}
 async function load(){try{const r=await fetch('/api/masters',{credentials:'same-origin'}),data=await readApiResponse(r);masters=data;catalog();}catch(e){window.glassAlert(e.message);}}
