@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SECRET_KEY: test-only-secret-key
+      SESSION_COOKIE_SECURE: "0"
       DATA_DIR: ${{ github.workspace }}/.test-data
     steps:
       - uses: actions/checkout@v4
