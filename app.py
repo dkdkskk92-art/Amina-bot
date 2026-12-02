@@ -1024,7 +1024,7 @@ def valid_master_phone(value):
 @app.route("/api/masters",methods=["GET"])
 def api_masters_list():
     if not get_current_user():return jsonify({"error":"Требуется авторизация"}),401
-    return jsonify([master_json(x) for x in Master.query.order_by(Master.id.asc()).all()])
+    return jsonify([master_json(x) for x in Master.query.order_by(Master.created_at.desc(), Master.id.desc()).all()])
 
 @app.route("/api/masters/upload",methods=["POST"])
 def api_master_upload():
