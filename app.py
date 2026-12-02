@@ -214,7 +214,7 @@ with app.app_context():
     try: db.session.execute(text("ALTER TABLE masters ADD COLUMN category_id INTEGER REFERENCES master_categories(id)")); db.session.commit()
     except: db.session.rollback()
 
-    default_master_categories = ["Мир Мастера", "Мир духа и тела", "Мир лошадок", "Мир женщины", "Мир творчества"]
+    default_master_categories = ["Мир Мастера", "Мир духа и тела", "Мир творчества", "Мир женщины", "Мир лошадок"]
     for category_position, category_name in enumerate(default_master_categories):
         category = MasterCategory.query.filter_by(name=category_name).first()
         if not category:
