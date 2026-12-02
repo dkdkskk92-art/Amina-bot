@@ -963,9 +963,6 @@ def api_unread():
 def health():
     return {"status": "ok"}, 200
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=False)
-
 # Каталог мастеров. Изменять данные и загружать изображения может только ID 1.
 def master_json(item):
     return {"id":item.id,"full_name":item.full_name,"description":item.description or "",
@@ -1078,3 +1075,6 @@ def api_master_delete(master_id):
             try:os.remove(os.path.join(MASTER_AVATAR_FOLDER,old_name))
             except FileNotFoundError:pass
     return jsonify({"ok":True})
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=False)
