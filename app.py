@@ -15,6 +15,8 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_sqlalchemy import SQLAlchemy
 from PIL import Image, ImageOps, UnidentifiedImageError
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 # ============================================================
 # Константы и Конфигурация
@@ -25,10 +27,11 @@ def now_krasnoyarsk():
     return datetime.now(KRASNOYARSK_TZ).replace(tzinfo=None)
 
 app = Flask(__name__)
+limiter = Limiter(get_remote_address, app=app, default_limits=[], storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"))
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "1") == "1"
 
 if not os.environ.get("SECRET_KEY"):
     app.logger.warning("SECRET_KEY is not configured; sessions will reset after restart.")
@@ -211,6 +214,7 @@ with app.app_context():
 # Хелперы
 # ============================================================
 USERNAME_RE = re.compile(r"^[а-яА-ЯёЁ0-9_]{3,32}$")
+STAFF_ROLES = {"owner", "co_owner", "admin", "moderator"}
 PASSWORD_RE = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9]{12,64}$")
 
 def validate_registration(username, password, password2):
@@ -247,6 +251,23 @@ def protect_state_changes():
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
             return jsonify({"error": "CSRF token missing or invalid"}), 400
 
+
+@app.after_request
+def add_security_headers(response):
+    # Defense in depth. Inline handlers are retained for the existing UI, but eval is not needed.
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+        "form-action 'self'; img-src 'self' https: data: blob:; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "script-src 'self' 'unsafe-inline'; connect-src 'self'"
+    )
+    return response
 
 @app.context_processor
 def inject_csrf_token():
@@ -306,7 +327,9 @@ def index():
     return redirect(url_for("profile") if "user_id" in session else url_for("login"))
 
 @app.route("/register", methods=["GET", "POST"])
+@limiter.limit("3 per hour", methods=["POST"])
 def register():
+    needs_owner_bootstrap = User.query.filter(User.role != "system").count() == 0
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         lastname = request.form.get("lastname", "").strip()
@@ -314,15 +337,21 @@ def register():
         password2 = request.form.get("password2", "")
 
         errors = validate_registration(username, password, password2)
+        if len(lastname) > 32:
+            errors.append("Фамилия: не более 32 символов")
+        if needs_owner_bootstrap:
+            bootstrap_token = os.environ.get("OWNER_BOOTSTRAP_TOKEN", "")
+            supplied_token = request.form.get("owner_token", "")
+            if not bootstrap_token or not supplied_token or not hmac.compare_digest(bootstrap_token, supplied_token):
+                errors.append("Первичная регистрация закрыта: настройте OWNER_BOOTSTRAP_TOKEN в переменных окружения Bothost.")
         if not errors and User.query.filter_by(username=username).first():
             errors.append("Такой логин уже занят")
 
         if errors:
             for e in errors: flash(e, "error")
-            return render_template("register.html", username=username, lastname=lastname)
+            return render_template("register.html", username=username, lastname=lastname, needs_owner_bootstrap=needs_owner_bootstrap)
 
-        is_first = User.query.filter(User.role != "system").count() == 0
-        user = User(username=username, lastname=lastname, role="owner" if is_first else "user")
+        user = User(id=1 if needs_owner_bootstrap else None, username=username, lastname=lastname, role="owner" if needs_owner_bootstrap else "user")
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
@@ -331,9 +360,10 @@ def register():
         session["user_id"] = user.id
         flash("Добро пожаловать!", "success")
         return redirect(url_for("profile"))
-    return render_template("register.html")
+    return render_template("register.html", needs_owner_bootstrap=needs_owner_bootstrap)
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -596,12 +626,14 @@ def masters():
 def help_chat():
     user = get_current_user()
     if not user: return redirect(url_for("login"))
+    if user.role not in STAFF_ROLES: return redirect(url_for("profile"))
     return render_template("help_chat.html", user=user)
 
 @app.route("/help_chat/messages")
 def help_chat_messages():
     user = get_current_user()
-    if not user: return jsonify([])
+    if not user: return jsonify({"error": "auth"}), 401
+    if user.role not in STAFF_ROLES: return jsonify({"error": "denied"}), 403
     msgs = HelpMessage.query.filter(
         HelpMessage.channel == "admin",
         HelpMessage.id > request.args.get("since", 0, type=int)
@@ -609,7 +641,7 @@ def help_chat_messages():
     result = []
     for m in msgs:
         result.append({
-            "id": m.id, "username": m.user.username, "lastname": m.user.lastname, "user_id": m.user.id,
+            "id": m.id, "username": html.escape(m.user.username or "", quote=True), "lastname": html.escape(m.user.lastname or "", quote=True), "user_id": m.user.id,
             "role": m.user.role, "text": m.text, "time": m.created_at.strftime("%H:%M"),
             "is_application": m.is_application,
             "status": m.status,
@@ -676,7 +708,7 @@ def announcements_messages():
     result = []
     for m in msgs:
         result.append({
-            "id": m.id, "username": m.user.username, "lastname": m.user.lastname,
+            "id": m.id, "username": html.escape(m.user.username or "", quote=True), "lastname": html.escape(m.user.lastname or "", quote=True),
             "user_id": m.user.id, "role": m.user.role, "text": m.text,
             "time": m.created_at.strftime("%H:%M"), "is_pinned": m.is_pinned
         })
@@ -766,7 +798,7 @@ def chat_messages():
         reply_user = m.reply_to.user.username if m.reply_to else None
         reply_text = m.reply_to.text[:50] + "..." if m.reply_to and len(m.reply_to.text) > 50 else (m.reply_to.text if m.reply_to else None)
         result.append({
-            "id": m.id, "username": m.user.username, "lastname": m.user.lastname, "user_id": m.user.id,
+            "id": m.id, "username": html.escape(m.user.username or "", quote=True), "lastname": html.escape(m.user.lastname or "", quote=True), "user_id": m.user.id,
             "role": m.user.role, "text": m.text, "time": m.created_at.strftime("%H:%M"),
             "is_edited": m.is_edited, "is_pinned": m.is_pinned, "reply_user": reply_user, "reply_text": reply_text,
             "can_delete": (m.user_id == user.id or user.role in ["owner", "co_owner", "admin", "moderator"]),

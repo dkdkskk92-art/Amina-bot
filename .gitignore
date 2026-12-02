@@ -19,3 +19,11 @@ venv/
 # Persistent runtime data (Bothost mounts this at /app/data)
 /data/
 /instance/
+
+# SQLite runtime sidecars and local secrets
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+*.pem
+*.key

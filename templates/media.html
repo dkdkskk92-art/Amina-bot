@@ -57,6 +57,12 @@
     const chatInput = document.getElementById('chat-input');
     const actionMenu = document.getElementById('action-menu');
 
+        function showMenuEncoded(event, encoded) {
+        const binary = atob(encoded);
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        const message = JSON.parse(new TextDecoder().decode(bytes));
+        showMenu(event, message);
+    }
     function showMenu(e, msg) {
         e.stopPropagation();
         currentActionMsg = msg;
@@ -151,7 +157,7 @@
                                     <span class="message-time">${msg.time}</span>
                                     <div style="color:#4c1d95; font-weight: 500; margin-top: 5px; font-size: 14px;">${msg.text}</div>
                                 </div>
-                                <button onclick='showMenu(event, ${JSON.stringify(msg).replace(/'/g, "&#39;")})' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; flex-shrink: 0;">⋮</button>
+                                <button onclick='showMenuEncoded(event, "${btoa(unescape(encodeURIComponent(JSON.stringify(msg))))}")' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; flex-shrink: 0;">⋮</button>
                             </div>
                         `;
                     } else {
@@ -168,7 +174,7 @@
                                 <span class="message-time">${msg.time} ${editedHtml}</span>
                             </div>
                             
-                            <button onclick='showMenu(event, ${JSON.stringify(msg).replace(/'/g, "&#39;")})' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; line-height: 1; display: flex; align-items: flex-start; justify-content: flex-end;">⋮</button>
+                            <button onclick='showMenuEncoded(event, "${btoa(unescape(encodeURIComponent(JSON.stringify(msg))))}")' style="background:none; border:none; color:#999; font-size:22px; cursor:pointer; padding:0; line-height: 1; display: flex; align-items: flex-start; justify-content: flex-end;">⋮</button>
 
                             ${replyHtml}
 

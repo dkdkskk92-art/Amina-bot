@@ -4,7 +4,13 @@
 <h1>Регистрация</h1>
 <form method="post">
     <input name="username" placeholder="Имя (Логин)" value="{{ username or '' }}" required>
-    <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}">
+    <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}" maxlength="32">
+    {% if needs_owner_bootstrap %}
+    <div style="margin:12px 0;">
+        <input name="owner_token" type="password" placeholder="Ключ первичной настройки владельца" autocomplete="off" required>
+        <small>Нужен только при создании первой учётной записи. Ключ задаётся в переменных окружения Bothost: OWNER_BOOTSTRAP_TOKEN.</small>
+    </div>
+    {% endif %}
     
     <div style="position: relative;">
         <input name="password" type="password" id="pass1" placeholder="Пароль (мин. 12 символов)" required style="padding-right: 40px;">

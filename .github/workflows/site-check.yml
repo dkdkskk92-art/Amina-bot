@@ -2,7 +2,7 @@ name: Site checks
 
 on:
   push:
-    branches: [main, site-redesign-complete]
+    branches: [main, site-redesign-complete, security-hardening]
   pull_request:
     branches: [main]
 
@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SECRET_KEY: test-only-secret-key
+      SESSION_COOKIE_SECURE: "0"
       DATA_DIR: ${{ github.workspace }}/.test-data
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +51,11 @@ jobs:
           with client.session_transaction() as session:
               csrf = session["_csrf_token"]
               session["user_id"] = user_id
+
+          # Regular members keep read access to Media and announcements, not the staff chat.
+          assert client.get("/chat_sibiria").status_code == 200
+          assert client.get("/announcements/messages").status_code == 200
+          assert client.get("/help_chat/messages").status_code == 403
 
           image_data = BytesIO()
           Image.new("RGB", (640, 480), "purple").save(image_data, format="JPEG")
