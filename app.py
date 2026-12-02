@@ -41,7 +41,9 @@ app.config["DATA_DIR"] = DATA_DIR
 # Пользовательские загрузки хранятся вне static и не исполняются веб-сервером.
 UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
 AVATAR_FOLDER = os.path.join(UPLOAD_FOLDER, "avatars")
+MASTER_AVATAR_FOLDER = os.path.join(UPLOAD_FOLDER, "masters")
 os.makedirs(AVATAR_FOLDER, exist_ok=True)
+os.makedirs(MASTER_AVATAR_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 20_000_000
@@ -156,6 +158,17 @@ class HelpMessage(db.Model):
     
     user = db.relationship('User', foreign_keys=[user_id])
     admin = db.relationship('User', foreign_keys=[admin_id])
+
+class Master(db.Model):
+    __tablename__ = "masters"
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    link = db.Column(db.String(500), nullable=True)
+    avatar = db.Column(db.String(255), nullable=True)
+    created_at = db.Column(db.DateTime, default=now_krasnoyarsk, nullable=False)
+    updated_at = db.Column(db.DateTime, default=now_krasnoyarsk, onupdate=now_krasnoyarsk, nullable=False)
+
 
 # ============================================================
 # МИГРАЦИЯ БАЗЫ И СОЗДАНИЕ СИСТЕМЫ
@@ -574,7 +587,7 @@ def application_action(msg_id):
 def masters():
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    return render_template("masters.html")
+    return render_template("masters.html", is_master_admin=(user.id == 1))
 
 @app.route("/help_chat")
 def help_chat():
@@ -952,3 +965,116 @@ def health():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=False)
+
+# Каталог мастеров. Изменять данные и загружать изображения может только ID 1.
+def master_json(item):
+    return {"id":item.id,"full_name":item.full_name,"description":item.description or "",
+            "link":item.link or "","avatar":item.avatar or ""}
+
+def require_master_admin():
+    actor=get_current_user()
+    if not actor:return None,(jsonify({"error":"Требуется авторизация"}),401)
+    if actor.id!=1:return None,(jsonify({"error":"Управление доступно только ID 1"}),403)
+    return actor,None
+
+def valid_master_link(value):
+    value=(value or "").strip()
+    if value and not re.match(r"^https?://",value,re.IGNORECASE):raise ValueError("Ссылка должна начинаться с https:// или http://")
+    if len(value)>500:raise ValueError("Ссылка слишком длинная")
+    return value
+
+@app.route("/api/masters",methods=["GET"])
+def api_masters_list():
+    if not get_current_user():return jsonify({"error":"Требуется авторизация"}),401
+    return jsonify([master_json(x) for x in Master.query.order_by(Master.id.asc()).all()])
+
+@app.route("/api/masters/upload",methods=["POST"])
+def api_master_upload():
+    actor,error=require_master_admin()
+    if error:return error
+    uploaded=request.files.get("avatar")
+    if not uploaded or not uploaded.filename:return jsonify({"error":"Выбери изображение"}),400
+    try:
+        from io import BytesIO
+        raw=uploaded.stream.read(3*1024*1024+1)
+        if not raw or len(raw)>3*1024*1024:raise ValueError("Размер изображения — не более 3 МБ")
+        with Image.open(BytesIO(raw)) as source:
+            if source.format not in {"JPEG","PNG","WEBP"}:raise ValueError("Поддерживаются JPG, PNG и WebP")
+            source.verify()
+        with Image.open(BytesIO(raw)) as source:
+            if source.width<32 or source.height<32 or source.width*source.height>20_000_000:raise ValueError("Недопустимые размеры изображения")
+            image=ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"),(640,640),method=Image.Resampling.LANCZOS)
+            filename=secrets.token_hex(16)+".webp"
+            temp=os.path.join(MASTER_AVATAR_FOLDER,"."+filename+".tmp")
+            image.save(temp,format="WEBP",quality=82,method=5)
+            os.replace(temp,os.path.join(MASTER_AVATAR_FOLDER,filename))
+        return jsonify({"avatar":url_for("master_avatar",filename=filename)})
+    except (UnidentifiedImageError,OSError,Image.DecompressionBombError,ValueError) as error:
+        msg=str(error) if isinstance(error,ValueError) else "Не удалось прочитать изображение. Выбери JPG, PNG или WebP."
+        return jsonify({"error":msg}),415
+
+@app.route("/master-avatars/<path:filename>")
+def master_avatar(filename):
+    if not re.fullmatch(r"[a-f0-9]{32}\.webp",filename):return "",404
+    if not os.path.isfile(os.path.join(MASTER_AVATAR_FOLDER,filename)):return "",404
+    response=send_from_directory(MASTER_AVATAR_FOLDER,filename,mimetype="image/webp",max_age=3600)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["Content-Security-Policy"]="default-src 'none'; sandbox"
+    return response
+
+@app.route("/api/masters",methods=["POST"])
+def api_master_create():
+    actor,error=require_master_admin()
+    if error:return error
+    data=request.get_json(silent=True) or {}
+    name=(data.get("full_name") or "").strip()
+    description=(data.get("description") or "").strip()
+    avatar=(data.get("avatar") or "").strip()
+    try:link=valid_master_link(data.get("link"))
+    except ValueError as error:return jsonify({"error":str(error)}),400
+    if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
+    if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
+    if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
+    item=Master(full_name=name,description=description,link=link,avatar=avatar or None)
+    db.session.add(item);db.session.commit()
+    return jsonify(master_json(item)),201
+
+@app.route("/api/masters/<int:master_id>",methods=["PATCH"])
+def api_master_update(master_id):
+    actor,error=require_master_admin()
+    if error:return error
+    item=db.session.get(Master,master_id)
+    if not item:return jsonify({"error":"Мастер не найден"}),404
+    data=request.get_json(silent=True) or {}
+    name=(data.get("full_name",item.full_name) or "").strip()
+    description=(data.get("description",item.description) or "").strip()
+    avatar=(data.get("avatar",item.avatar) or "").strip()
+    try:link=valid_master_link(data.get("link",item.link))
+    except ValueError as error:return jsonify({"error":str(error)}),400
+    if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
+    if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
+    if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
+    old=item.avatar
+    item.full_name,item.description,item.link,item.avatar=name,description,link,avatar or None
+    db.session.commit()
+    if old and old!=item.avatar:
+        old_name=os.path.basename(old)
+        if re.fullmatch(r"[a-f0-9]{32}\.webp",old_name):
+            try:os.remove(os.path.join(MASTER_AVATAR_FOLDER,old_name))
+            except FileNotFoundError:pass
+    return jsonify(master_json(item))
+
+@app.route("/api/masters/<int:master_id>",methods=["DELETE"])
+def api_master_delete(master_id):
+    actor,error=require_master_admin()
+    if error:return error
+    item=db.session.get(Master,master_id)
+    if not item:return jsonify({"error":"Мастер не найден"}),404
+    old=item.avatar
+    db.session.delete(item);db.session.commit()
+    if old:
+        old_name=os.path.basename(old)
+        if re.fullmatch(r"[a-f0-9]{32}\.webp",old_name):
+            try:os.remove(os.path.join(MASTER_AVATAR_FOLDER,old_name))
+            except FileNotFoundError:pass
+    return jsonify({"ok":True})
