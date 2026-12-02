@@ -455,7 +455,10 @@
                         .join('\n');
 
                     try {
-                        new Function(source + '\n' + exports)();
+                        const runner = document.createElement('script');
+                        runner.textContent = '(function(){\n' + source + '\n' + exports + '\n})();';
+                        document.body.appendChild(runner);
+                        runner.remove();
                     } catch (error) {
                         console.error('Ошибка скрипта страницы:', error);
                     }
