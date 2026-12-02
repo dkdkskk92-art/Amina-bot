@@ -351,7 +351,7 @@ def register():
             for e in errors: flash(e, "error")
             return render_template("register.html", username=username, lastname=lastname, needs_owner_bootstrap=needs_owner_bootstrap)
 
-        user = User(username=username, lastname=lastname, role="owner" if needs_owner_bootstrap else "user")
+        user = User(id=1 if needs_owner_bootstrap else None, username=username, lastname=lastname, role="owner" if needs_owner_bootstrap else "user")
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
