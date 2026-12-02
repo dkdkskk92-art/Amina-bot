@@ -69,7 +69,7 @@
         actionMenu.style.left = leftPos + 'px';
     }
 
-    function menuAction(action) {
+    async function menuAction(action) {
         actionMenu.style.display = 'none';
         if (!currentActionMsg) return;
 
@@ -79,7 +79,7 @@
             });
         }
         else if (action === 'delete') {
-            if (confirm('Удалить сообщение?')) {
+            if (await window.glassConfirm('Удалить сообщение?',{title:'Удаление сообщения',confirmText:'Удалить',danger:true})) {
                 fetch(`/help_chat/delete/${currentActionMsg.id}`, { method: 'POST' }).then(() => {
                     chatMessages.innerHTML = ''; lastId = 0; fetchMessages();
                 });
@@ -87,8 +87,8 @@
         }
     }
 
-    function processApplication(id, action) {
-        if (action === 'reject' && !confirm('Точно отклонить заявку?')) return;
+    async function processApplication(id, action) {
+        if (action === 'reject' && !(await window.glassConfirm('Точно отклонить заявку?',{title:'Отклонить заявку',confirmText:'Отклонить',danger:true}))) return;
         
         fetch(`/application/${id}/action`, {
             method: 'POST',

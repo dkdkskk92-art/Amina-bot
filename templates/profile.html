@@ -85,6 +85,7 @@
         cursor: pointer;
     }
     .my-profile-save:hover { background: rgba(255,255,255,.62); }
+    .gender-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 18px;border:1px solid rgba(255,255,255,.75);border-radius:28px;background:rgba(255,255,255,.38);color:#171717;font:inherit;text-align:left;}
     @media (max-width: 480px) {
         .my-profile-card { padding: 26px 20px 24px; border-radius: 32px; }
         .my-profile-row { grid-template-columns: 1fr; gap: 8px; }
@@ -115,14 +116,14 @@
 
         <div class="my-profile-row">
             <label for="gender">Пол</label>
-            <select id="gender" name="gender">
-                <option value="" {% if not user.gender %}selected{% endif %}>Не указан</option>
-                <option value="Мужской" {% if user.gender == 'Мужской' %}selected{% endif %}>Мужской</option>
-                <option value="Женский" {% if user.gender == 'Женский' %}selected{% endif %}>Женский</option>
-            </select>
+            <input type="hidden" id="gender" name="gender" value="{{ user.gender or '' }}">
+            <button type="button" id="genderSelectButton" class="gender-select-trigger"><span id="genderSelectLabel">{{ user.gender or 'Не указан' }}</span><span aria-hidden="true">⌄</span></button>
         </div>
 
         <button class="my-profile-save" type="submit">СОХРАНИТЬ ПРОФИЛЬ</button>
     </form>
 </section>
+<script>
+(()=>{const init=()=>{const b=document.getElementById('genderSelectButton'),i=document.getElementById('gender'),l=document.getElementById('genderSelectLabel');if(!b||!i||!l||b.dataset.ready)return;b.dataset.ready='1';b.addEventListener('click',async()=>{const opts=[{label:'Не указан',value:''},{label:'Мужской',value:'Мужской'},{label:'Женский',value:'Женский'}];const v=await window.glassSelect('Пол',opts,i.value);if(v===null||v===undefined)return;i.value=v;l.textContent=opts.find(o=>o.value===v)?.label||'Не указан';});};document.addEventListener('app:page-ready',init);init();})();
+</script>
 {% endblock %}

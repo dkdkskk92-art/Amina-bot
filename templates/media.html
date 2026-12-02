@@ -91,7 +91,7 @@
         actionMenu.style.left = leftPos + 'px';
     }
 
-    function menuAction(action) {
+    async function menuAction(action) {
         actionMenu.style.display = 'none';
         if (!currentActionMsg) return;
 
@@ -103,7 +103,7 @@
             chatInput.focus();
         } 
         else if (action === 'edit') {
-            const newText = prompt("Редактировать сообщение:", currentActionMsg.text);
+            const newText = await window.glassPrompt("Редактировать сообщение:",currentActionMsg.text,{title:'Изменить сообщение',confirmText:'Сохранить',maxLength:2000});
             if (newText && newText.trim() !== "" && newText !== currentActionMsg.text) {
                 fetch(`/chat_sibiria/edit/${currentActionMsg.id}`, {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -115,7 +115,7 @@
             fetch(`/chat_sibiria/pin/${currentActionMsg.id}`, { method: 'POST' }).then(() => location.reload());
         }
         else if (action === 'delete') {
-            if (confirm('Удалить сообщение?')) {
+            if (await window.glassConfirm('Удалить сообщение?',{title:'Удаление сообщения',confirmText:'Удалить',danger:true})) {
                 fetch(`/chat_sibiria/delete/${currentActionMsg.id}`, { method: 'POST' }).then(() => reloadChat());
             }
         }

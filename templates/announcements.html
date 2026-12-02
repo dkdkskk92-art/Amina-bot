@@ -60,7 +60,7 @@
         actionMenu.style.left = leftPos + 'px';
     }
 
-    function menuAction(action) {
+    async function menuAction(action) {
         actionMenu.style.display = 'none';
         if (!currentActionMsg) return;
         if (action === 'pin') {
@@ -68,7 +68,7 @@
                 chatMessages.innerHTML = ''; lastId = 0; fetchMessages();
             });
         } else if (action === 'delete') {
-            if (confirm('Удалить сообщение?')) {
+            if (await window.glassConfirm('Удалить сообщение?',{title:'Удаление сообщения',confirmText:'Удалить',danger:true})) {
                 fetch(`/announcements/delete/${currentActionMsg.id}`, { method: 'POST' }).then(() => {
                     chatMessages.innerHTML = ''; lastId = 0; fetchMessages();
                 });
