@@ -52,6 +52,11 @@ jobs:
               csrf = session["_csrf_token"]
               session["user_id"] = user_id
 
+          # Regular members keep read access to Media and announcements, not the staff chat.
+          assert client.get("/chat_sibiria").status_code == 200
+          assert client.get("/announcements/messages").status_code == 200
+          assert client.get("/help_chat/messages").status_code == 403
+
           image_data = BytesIO()
           Image.new("RGB", (640, 480), "purple").save(image_data, format="JPEG")
           image_data.seek(0)
