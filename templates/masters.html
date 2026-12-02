@@ -11,6 +11,10 @@
 .masters-tabs-wrap{position:relative;margin:0 0 18px;padding:5px;border:1px solid rgba(255,255,255,.78);border-radius:26px;background:rgba(255,255,255,.28);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);box-shadow:inset 0 1px rgba(255,255,255,.7)}
 .masters-tabs{display:flex;align-items:stretch;gap:7px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .masters-tabs::-webkit-scrollbar{display:none}
+.masters-tabs-arrows{display:flex;justify-content:center;align-items:center;gap:14px;margin:-8px 0 16px}
+.masters-tabs-arrows button{width:44px;height:36px;min-width:44px;padding:0;border-radius:14px;border:1px solid rgba(255,255,255,.82);background:rgba(255,255,255,.38);color:#236eb7;font:400 29px/1 var(--font-display);box-shadow:0 4px 12px rgba(37,61,111,.1),inset 0 1px rgba(255,255,255,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .18s,opacity .18s}
+.masters-tabs-arrows button:active{transform:scale(.92)}
+.masters-tabs-arrows button:disabled{opacity:.3;cursor:default}
 .masters-tab{flex:1 0 118px;min-width:0;min-height:68px;padding:9px 10px;border:1px solid transparent;border-radius:20px;background:rgba(255,255,255,.16);color:#34313d;font:600 16px/1.12 var(--font-display);white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;transition:background .2s,border-color .2s,transform .2s}
 .masters-tab.active{background:rgba(0,122,255,.16);border-color:rgba(255,255,255,.8);color:#0867c8;box-shadow:0 5px 16px rgba(0,90,190,.12),inset 0 1px rgba(255,255,255,.8)}
 .masters-tab.central{flex-basis:138px;font-size:17px;background:rgba(255,255,255,.3)}
@@ -34,7 +38,7 @@
 .master-editor input,.master-editor textarea{width:100%;margin:0;color:#171717;background:rgba(255,255,255,.55)}.master-editor textarea{min-height:110px;resize:vertical}.master-upload-row{display:flex;align-items:center;gap:12px;margin:8px 0 16px}.master-upload-preview{width:78px;height:78px;flex:none;border-radius:20px;object-fit:cover;background:rgba(255,255,255,.7)}.master-upload-row input{min-width:0;padding:10px;font-size:13px}
 .master-category-picker{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:17px;background:rgba(255,255,255,.55);color:#222;border:1px solid rgba(255,255,255,.8);text-align:left}
 .master-editor-actions{display:flex;gap:10px;margin-top:18px}.master-editor-actions button{flex:1}
-@media(max-width:600px){.masters-shell{width:100%}.masters-heading{margin:0 0 12px!important}.masters-toolbar{gap:7px;margin-bottom:10px}.masters-toolbar button{padding:9px 13px;font-size:13px}.masters-category-tools{gap:6px;margin-bottom:10px}.masters-category-tools button{font-size:11px;padding:7px 9px}.masters-tabs-wrap{margin-bottom:14px;border-radius:22px;padding:4px}.masters-tabs{gap:5px}.masters-tab{flex-basis:108px;min-height:62px;padding:8px 9px;font-size:15px}.masters-tab.central{flex-basis:124px;font-size:16px}.master-card{padding:12px;gap:12px;border-radius:26px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px}.master-card-avatar{aspect-ratio:1/1;border-radius:20px}.master-card-content{padding:11px;border-radius:20px;gap:8px}.master-card-name{font-size:clamp(23px,6.2vw,29px);padding:9px 10px}.master-card-description{font-size:13px;line-height:1.3}.master-card-phone{font-size:14px}.master-card-admin button{font-size:12px;padding:8px 6px}}
+@media(max-width:600px){.masters-shell{width:100%}.masters-heading{margin:0 0 12px!important}.masters-toolbar{gap:7px;margin-bottom:10px}.masters-toolbar button{padding:9px 13px;font-size:13px}.masters-category-tools{gap:6px;margin-bottom:10px}.masters-category-tools button{font-size:11px;padding:7px 9px}.masters-tabs-wrap{margin-bottom:14px;border-radius:22px;padding:4px}.masters-tabs-arrows{margin:-7px 0 13px;gap:12px}.masters-tabs-arrows button{width:42px;height:34px;min-width:42px}.masters-tabs{gap:5px}.masters-tab{flex-basis:108px;min-height:62px;padding:8px 9px;font-size:15px}.masters-tab.central{flex-basis:124px;font-size:16px}.master-card{padding:12px;gap:12px;border-radius:26px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px}.master-card-avatar{aspect-ratio:1/1;border-radius:20px}.master-card-content{padding:11px;border-radius:20px;gap:8px}.master-card-name{font-size:clamp(23px,6.2vw,29px);padding:9px 10px}.master-card-description{font-size:13px;line-height:1.3}.master-card-phone{font-size:14px}.master-card-admin button{font-size:12px;padding:8px 6px}}
 @media(max-width:360px){.master-card{padding:9px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px}.master-card-content{padding:9px}.master-card-name{font-size:23px}.master-card-description{font-size:12px}}
 </style>
 <div class="masters-shell">
@@ -50,6 +54,10 @@
   </div>
   {% endif %}
   <div class="masters-tabs-wrap"><div class="masters-tabs" id="mastersTabs" role="tablist" aria-label="Разделы каталога"></div></div>
+  <div class="masters-tabs-arrows" aria-label="Прокрутка разделов">
+    <button type="button" id="mastersTabsLeft" aria-label="Прокрутить разделы влево" title="Влево">‹</button>
+    <button type="button" id="mastersTabsRight" aria-label="Прокрутить разделы вправо" title="Вправо">›</button>
+  </div>
   <section id="mastersCatalog"><div id="mastersGrid" class="masters-grid"></div><div id="mastersEmpty" class="masters-empty" hidden><div class="masters-empty-icon">🎨</div><p style="font-size:18px;font-weight:600;">Пока здесь нет мастеров</p><p>Мастера этого мира скоро появятся.</p></div></section>
 </div>
 {% if is_master_admin %}
@@ -80,10 +88,18 @@ function card(m){
  const admin=canManage?'<div class="master-card-admin"><button type="button" class="btn-secondary" data-action="edit" data-id="'+m.id+'">Изменить</button><button type="button" class="btn-danger" data-action="delete" data-id="'+m.id+'">Удалить</button></div>':'';
  return '<article class="master-card"><div class="master-card-name-row">'+name+'</div><div class="master-card-body">'+avatar(m)+'<div class="master-card-content">'+description+'</div></div><div class="master-card-footer">'+phone+admin+'</div></article>';
 }
+function syncTabArrows(){
+ const tabs=el('mastersTabs'),left=el('mastersTabsLeft'),right=el('mastersTabsRight');
+ if(!tabs||!left||!right)return;
+ const max=Math.max(0,tabs.scrollWidth-tabs.clientWidth);
+ left.disabled=tabs.scrollLeft<=2;
+ right.disabled=tabs.scrollLeft>=max-2;
+}
 function renderTabs(){
  const tabs=el('mastersTabs');
  tabs.innerHTML=categories.map((c,i)=>'<button type="button" role="tab" aria-selected="'+(c.id===selectedCategoryId)+'" class="masters-tab'+(c.id===selectedCategoryId?' active':'')+(c.name==='Мир творчества'?' central':'')+'" data-category-id="'+c.id+'">'+esc(c.name)+'</button>').join('');
  if(canManage)el('mastersCategoryTools').hidden=!categories.length;
+ requestAnimationFrame(syncTabArrows);
 }
 function catalog(){
  const visible=masters.filter(m=>Number(m.category_id)===Number(selectedCategoryId));
@@ -149,6 +165,10 @@ async function removeMaster(m){
  try{const r=await fetch('/api/masters/'+m.id,{method:'DELETE',credentials:'same-origin'});await readApiResponse(r);await load();window.glassAlert('Мастер удалён');}catch(e){window.glassAlert(e.message);}
 }
 el('mastersTabs').addEventListener('click',e=>{const tab=e.target.closest('[data-category-id]');if(!tab)return;selectedCategoryId=Number(tab.dataset.categoryId);renderTabs();catalog();});
+el('mastersTabsLeft').addEventListener('click',()=>el('mastersTabs').scrollBy({left:-220,behavior:'smooth'}));
+el('mastersTabsRight').addEventListener('click',()=>el('mastersTabs').scrollBy({left:220,behavior:'smooth'}));
+el('mastersTabs').addEventListener('scroll',syncTabArrows,{passive:true});
+window.addEventListener('resize',syncTabArrows);
 el('mastersGrid').addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(!action)return;const m=masters.find(x=>x.id===Number(action.dataset.id));if(!m)return;if(action.dataset.action==='edit')openMasterEditor(m);if(action.dataset.action==='delete')removeMaster(m);});
 el('masterEditorForm')?.addEventListener('submit',save);
 el('masterAvatarFile')?.addEventListener('change',e=>{const file=e.target.files[0];if(file)el('masterAvatarPreview').src=URL.createObjectURL(file);});
