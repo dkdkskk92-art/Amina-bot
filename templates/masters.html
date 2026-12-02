@@ -2,14 +2,24 @@
 {% block title %}Мастера Сибири{% endblock %}
 {% block content %}
 <style>
-.masters-shell{width:min(100%,680px);margin:0 auto}.masters-heading{margin:4px 0 20px!important}.masters-toolbar{display:flex;justify-content:center;margin:0 0 18px}.masters-add{width:auto;min-width:190px;padding:12px 22px;background:rgba(255,132,0,.18);color:#b95d00;border-color:rgba(255,132,0,.38)}
-/* На этой вкладке нижняя навигация использует тот же Caveat, что и заголовок */
-.bottom-nav .nav-item{font-family:var(--font-display);font-size:15px;font-weight:600;line-height:1.05;letter-spacing:.1px}
+.masters-shell{width:min(100%,760px);margin:0 auto;min-width:0}.masters-heading{margin:4px 0 16px!important}
+.masters-toolbar{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin:0 0 14px}
+.masters-toolbar button{width:auto;min-width:0;padding:10px 18px;font-size:15px}
+.masters-add{background:rgba(255,132,0,.18);color:#b95d00;border-color:rgba(255,132,0,.38)}
+.masters-category-tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.masters-category-tools button{width:auto;padding:7px 12px;font-size:12px}
+.masters-tabs-wrap{position:relative;margin:0 0 18px;padding:5px;border:1px solid rgba(255,255,255,.78);border-radius:26px;background:rgba(255,255,255,.28);backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);box-shadow:inset 0 1px rgba(255,255,255,.7)}
+.masters-tabs{display:flex;align-items:stretch;gap:7px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.masters-tabs::-webkit-scrollbar{display:none}
+.masters-tab{flex:1 0 118px;min-width:0;min-height:68px;padding:9px 10px;border:1px solid transparent;border-radius:20px;background:rgba(255,255,255,.16);color:#34313d;font:600 16px/1.12 var(--font-display);white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;transition:background .2s,border-color .2s,transform .2s}
+.masters-tab.active{background:rgba(0,122,255,.16);border-color:rgba(255,255,255,.8);color:#0867c8;box-shadow:0 5px 16px rgba(0,90,190,.12),inset 0 1px rgba(255,255,255,.8)}
+.masters-tab.central{flex-basis:138px;font-size:17px;background:rgba(255,255,255,.3)}
+.masters-tab.central.active{background:rgba(255,166,0,.2);color:#a75c00}
 .masters-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .master-card{width:100%;min-width:0;padding:16px;border-radius:30px;border:1px solid rgba(255,255,255,.82);background:linear-gradient(135deg,rgba(255,255,255,.53),rgba(226,235,255,.25));backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);box-shadow:0 12px 32px rgba(37,61,111,.12),inset 0 1px 0 rgba(255,255,255,.8);color:#171923;display:flex;flex-direction:column;gap:14px;text-align:left}
 .master-card-name{display:block;width:100%;min-width:0;padding:10px 14px;border:1px solid rgba(255,255,255,.88);border-radius:22px;background:rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);font:700 clamp(25px,5vw,34px)/1.08 var(--font-display);color:#171923;text-align:center;text-decoration:none;overflow-wrap:anywhere;word-break:normal}
 .master-card-name.has-link{color:#0867c8;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-.master-card-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:stretch;gap:14px;min-width:0}
+.master-card-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:stretch;gap:18px;min-width:0}
 .master-card-avatar{position:relative;width:100%;height:auto;min-width:0;aspect-ratio:1/1;align-self:start;border-radius:25px;overflow:hidden;display:grid;place-items:center;background:transparent;border:0;font:700 34px var(--font-display);color:#242424;box-shadow:none}
 .master-card-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;border-radius:25px;mask-image:linear-gradient(to right,transparent 0%,#000 16%,#000 84%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 16%,#000 84%,transparent 100%);mask-composite:intersect;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 16%,#000 84%,transparent 100%),linear-gradient(to bottom,transparent 0%,#000 16%,#000 84%,transparent 100%);-webkit-mask-composite:source-in}
 .master-card-content{min-width:0;min-height:0;padding:14px;border:1px solid rgba(255,255,255,.82);border-radius:25px;background:rgba(255,255,255,.27);box-shadow:inset 0 1px 0 rgba(255,255,255,.55);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}
@@ -18,27 +28,46 @@
 .master-card-phone{display:inline-flex;align-items:center;gap:8px;margin:0;padding:0;border:0;color:#0867c8;text-decoration:none;font:500 16px/1.25 var(--font-ui);overflow-wrap:anywhere;max-width:100%;flex:1 1 150px;min-width:0}
 .master-card-phone svg{width:19px;height:19px;flex:none}
 .master-card-admin{display:flex;gap:8px;width:auto;margin:0;flex:0 1 auto}.master-card-admin button{width:auto;flex:0 1 auto;padding:8px 10px;font-size:13px}
-@media(max-width:600px){.master-card{padding:12px;gap:12px;border-radius:26px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px}.master-card-avatar{aspect-ratio:1/1;border-radius:20px}.master-card-content{padding:11px;border-radius:20px;gap:8px}.master-card-name{font-size:clamp(23px,6.2vw,29px);padding:9px 10px}.master-card-description{font-size:13px;line-height:1.3}.master-card-phone{font-size:14px}.master-card-admin button{font-size:12px;padding:8px 6px}}
-@media(max-width:360px){.master-card{padding:9px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px}.master-card-content{padding:9px}.master-card-name{font-size:23px}.master-card-description{font-size:12px}}
 .masters-empty{text-align:center;padding:42px 12px;color:rgba(25,30,35,.68)}.masters-empty-icon{font-size:54px;margin-bottom:12px}
 .master-editor-backdrop{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;padding:18px;background:rgba(20,25,32,.38);backdrop-filter:blur(10px)}.master-editor-backdrop.hidden{display:none}
 .master-editor{width:min(100%,520px);max-height:88dvh;overflow:auto;padding:22px;border-radius:28px;background:rgba(245,247,249,.9);border:1px solid rgba(255,255,255,.85);box-shadow:0 22px 70px rgba(0,0,0,.25);color:#171717}.master-editor h2{font:700 30px var(--font-display);text-align:center;margin-bottom:14px}.master-editor label{display:block;margin:12px 0 6px;color:#42464c;font-weight:600}
-.master-editor input,.master-editor textarea{width:100%;margin:0;color:#171717;background:rgba(255,255,255,.55)}.master-editor textarea{min-height:110px;resize:vertical}.master-upload-row{display:flex;align-items:center;gap:12px;margin:8px 0 16px}.master-upload-preview{width:78px;height:78px;flex:none;border-radius:20px;object-fit:cover;background:rgba(255,255,255,.7)}.master-upload-row input{min-width:0;padding:10px;font-size:13px}.master-editor-actions{display:flex;gap:10px;margin-top:18px}.master-editor-actions button{flex:1}
-
+.master-editor input,.master-editor textarea{width:100%;margin:0;color:#171717;background:rgba(255,255,255,.55)}.master-editor textarea{min-height:110px;resize:vertical}.master-upload-row{display:flex;align-items:center;gap:12px;margin:8px 0 16px}.master-upload-preview{width:78px;height:78px;flex:none;border-radius:20px;object-fit:cover;background:rgba(255,255,255,.7)}.master-upload-row input{min-width:0;padding:10px;font-size:13px}
+.master-category-picker{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:17px;background:rgba(255,255,255,.55);color:#222;border:1px solid rgba(255,255,255,.8);text-align:left}
+.master-editor-actions{display:flex;gap:10px;margin-top:18px}.master-editor-actions button{flex:1}
+@media(max-width:600px){.masters-shell{width:100%}.masters-heading{margin:0 0 12px!important}.masters-toolbar{gap:7px;margin-bottom:10px}.masters-toolbar button{padding:9px 13px;font-size:13px}.masters-category-tools{gap:6px;margin-bottom:10px}.masters-category-tools button{font-size:11px;padding:7px 9px}.masters-tabs-wrap{margin-bottom:14px;border-radius:22px;padding:4px}.masters-tabs{gap:5px}.masters-tab{flex-basis:108px;min-height:62px;padding:8px 9px;font-size:15px}.masters-tab.central{flex-basis:124px;font-size:16px}.master-card{padding:12px;gap:12px;border-radius:26px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px}.master-card-avatar{aspect-ratio:1/1;border-radius:20px}.master-card-content{padding:11px;border-radius:20px;gap:8px}.master-card-name{font-size:clamp(23px,6.2vw,29px);padding:9px 10px}.master-card-description{font-size:13px;line-height:1.3}.master-card-phone{font-size:14px}.master-card-admin button{font-size:12px;padding:8px 6px}}
+@media(max-width:360px){.master-card{padding:9px}.master-card-body{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px}.master-card-content{padding:9px}.master-card-name{font-size:23px}.master-card-description{font-size:12px}}
 </style>
-<div class="masters-shell"><h1 class="masters-heading">Мастера Сибири</h1>
-{% if is_master_admin %}<div class="masters-toolbar"><button class="masters-add" type="button" onclick="openMasterEditor()">＋ Добавить мастера</button></div>{% endif %}
-<section id="mastersCatalog"><div id="mastersGrid" class="masters-grid"></div><div id="mastersEmpty" class="masters-empty" hidden><div class="masters-empty-icon">🎨</div><p style="font-size:18px;font-weight:600;">Раздел в разработке</p><p>Скоро здесь появятся лучшие мастера нашего фестиваля.</p></div></section>
+<div class="masters-shell">
+  <h1 class="masters-heading">Мастера Сибири</h1>
+  {% if is_master_admin %}
+  <div class="masters-toolbar">
+    <button class="masters-add" type="button" onclick="openMasterEditor()">＋ Добавить мастера</button>
+    <button class="btn-secondary" type="button" onclick="addMasterCategory()">＋ Добавить раздел</button>
+  </div>
+  <div class="masters-category-tools" id="mastersCategoryTools" hidden>
+    <button class="btn-secondary" type="button" onclick="renameMasterCategory()">Переименовать раздел</button>
+    <button class="btn-danger" type="button" onclick="deleteMasterCategory()">Удалить раздел</button>
+  </div>
+  {% endif %}
+  <div class="masters-tabs-wrap"><div class="masters-tabs" id="mastersTabs" role="tablist" aria-label="Разделы каталога"></div></div>
+  <section id="mastersCatalog"><div id="mastersGrid" class="masters-grid"></div><div id="mastersEmpty" class="masters-empty" hidden><div class="masters-empty-icon">🎨</div><p style="font-size:18px;font-weight:600;">Пока здесь нет мастеров</p><p>Мастера этого мира скоро появятся.</p></div></section>
 </div>
 {% if is_master_admin %}
 <div id="masterEditorBackdrop" class="master-editor-backdrop hidden"><section class="master-editor" role="dialog" aria-modal="true" aria-labelledby="masterEditorTitle">
-<h2 id="masterEditorTitle">Добавить мастера</h2><form id="masterEditorForm"><label for="masterAvatarFile">Аватарка</label><div class="master-upload-row"><img id="masterAvatarPreview" class="master-upload-preview" alt="" src=""><input id="masterAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+<h2 id="masterEditorTitle">Добавить мастера</h2><form id="masterEditorForm">
+<label for="masterAvatarFile">Аватарка</label><div class="master-upload-row"><img id="masterAvatarPreview" class="master-upload-preview" alt="" src=""><input id="masterAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
 <label for="masterFullName">Имя и фамилия</label><input id="masterFullName" type="text" maxlength="120" placeholder="Например, Антони Мозговой" required>
+<label>Раздел</label><button class="master-category-picker" type="button" id="masterCategoryPicker" onclick="chooseMasterCategory()"><span id="masterCategoryLabel">Выбрать раздел</span><span>⌄</span></button>
 <label for="masterDescription">Описание</label><textarea id="masterDescription" maxlength="3000" placeholder="Расскажите о мастере и его работе"></textarea>
-<label for="masterLink">Ссылка (необязательно)</label><input id="masterLink" type="url" maxlength="500" placeholder="https://..."><label for="masterPhone">Номер телефона (необязательно)</label><input id="masterPhone" type="tel" maxlength="40" placeholder="+7 (999) 123-45-67"><div class="master-editor-actions"><button type="button" class="btn-secondary" onclick="closeMasterEditor()">Отмена</button><button type="submit" class="btn-success" id="masterSaveButton">Сохранить</button></div></form></section></div>{% endif %}
+<label for="masterLink">Ссылка (необязательно)</label><input id="masterLink" type="url" maxlength="500" placeholder="https://...">
+<label for="masterPhone">Номер телефона (необязательно)</label><input id="masterPhone" type="tel" maxlength="40" placeholder="+7 (999) 123-45-67">
+<div class="master-editor-actions"><button type="button" class="btn-secondary" onclick="closeMasterEditor()">Отмена</button><button type="submit" class="btn-success" id="masterSaveButton">Сохранить</button></div>
+</form></section></div>
+{% endif %}
 <script>
 (()=>{
-const canManage={{'true' if is_master_admin else 'false'}};let masters=[],editingId=null,pendingAvatar='';
+const canManage={{'true' if is_master_admin else 'false'}};
+let masters=[],categories=[],selectedCategoryId=null,editingId=null,pendingAvatar='',editorCategoryId=null;
 const el=id=>document.getElementById(id),esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function readApiResponse(response){const raw=await response.text();let data;try{data=JSON.parse(raw);}catch(_){const hint=raw.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,180);throw Error('Сервер вернул не JSON (HTTP '+response.status+'). '+(hint||'Проверь запуск приложения и журналы Bothost.'));}if(!response.ok)throw Error(data.error||('Ошибка сервера HTTP '+response.status));return data;}
 const initials=name=>String(name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(p=>Array.from(p)[0]||'').join('').toLocaleUpperCase('ru-RU')||'М';
@@ -51,14 +80,75 @@ function card(m){
  const admin=canManage?'<div class="master-card-admin"><button type="button" class="btn-secondary" data-action="edit" data-id="'+m.id+'">Изменить</button><button type="button" class="btn-danger" data-action="delete" data-id="'+m.id+'">Удалить</button></div>':'';
  return '<article class="master-card"><div class="master-card-name-row">'+name+'</div><div class="master-card-body">'+avatar(m)+'<div class="master-card-content">'+description+'</div></div><div class="master-card-footer">'+phone+admin+'</div></article>';
 }
-function catalog(){el('mastersGrid').innerHTML=masters.map(card).join('');el('mastersEmpty').hidden=masters.length!==0;}
-async function load(){try{const r=await fetch('/api/masters',{credentials:'same-origin'}),data=await readApiResponse(r);masters=data;catalog();}catch(e){window.glassAlert(e.message);}}
-window.openMasterEditor=m=>{if(!canManage)return;editingId=m?m.id:null;pendingAvatar=m?m.avatar||'':'';el('masterEditorTitle').textContent=m?'Изменить мастера':'Добавить мастера';el('masterFullName').value=m?m.full_name:'';el('masterDescription').value=m?m.description:'';el('masterLink').value=m?m.link:'';el('masterPhone').value=m?m.phone||'':'';el('masterAvatarFile').value='';el('masterAvatarPreview').src=pendingAvatar;el('masterEditorBackdrop').classList.remove('hidden');};
+function renderTabs(){
+ const tabs=el('mastersTabs');
+ tabs.innerHTML=categories.map((c,i)=>'<button type="button" role="tab" aria-selected="'+(c.id===selectedCategoryId)+'" class="masters-tab'+(c.id===selectedCategoryId?' active':'')+(c.name==='Мир творчества'?' central':'')+'" data-category-id="'+c.id+'">'+esc(c.name)+'</button>').join('');
+ if(canManage)el('mastersCategoryTools').hidden=!categories.length;
+}
+function catalog(){
+ const visible=masters.filter(m=>Number(m.category_id)===Number(selectedCategoryId));
+ el('mastersGrid').innerHTML=visible.map(card).join('');
+ el('mastersEmpty').hidden=visible.length!==0;
+ const emptyText=el('mastersEmpty');
+ if(!categories.length){emptyText.hidden=false;emptyText.querySelector('p:first-of-type').textContent=canManage?'Создайте первый раздел':'Каталог скоро появится';emptyText.querySelector('p:last-of-type').textContent=canManage?'Добавьте тематические миры, а затем размещайте в них мастеров.':'Скоро здесь появятся разделы каталога.';}
+}
+async function load(){
+ try{
+  const [cr,mr]=await Promise.all([fetch('/api/master-categories',{credentials:'same-origin'}),fetch('/api/masters',{credentials:'same-origin'})]);
+  categories=await readApiResponse(cr);masters=await readApiResponse(mr);
+  if(!categories.some(c=>c.id===selectedCategoryId))selectedCategoryId=categories[0]?.id??null;
+  renderTabs();catalog();
+ }catch(e){window.glassAlert(e.message);}
+}
+function currentCategory(){return categories.find(c=>c.id===selectedCategoryId)||null;}
+window.addMasterCategory=async()=>{
+ if(!canManage)return;
+ const name=await window.glassPrompt('Название нового мира','',{title:'Новый раздел',placeholder:'Например, Мир музыки',maxLength:80,confirmText:'Создать'});
+ if(name===null)return;
+ try{const r=await fetch('/api/master-categories',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});const item=await readApiResponse(r);await load();selectedCategoryId=item.id;renderTabs();catalog();window.glassAlert('Раздел создан');}catch(e){window.glassAlert(e.message);}
+};
+window.renameMasterCategory=async()=>{
+ if(!canManage)return;const c=currentCategory();if(!c)return;
+ const name=await window.glassPrompt('Новое название раздела',c.name,{title:'Переименовать раздел',placeholder:'Название мира',maxLength:80,confirmText:'Сохранить'});
+ if(name===null)return;
+ try{const r=await fetch('/api/master-categories/'+c.id,{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});await readApiResponse(r);await load();window.glassAlert('Название раздела изменено');}catch(e){window.glassAlert(e.message);}
+};
+window.deleteMasterCategory=async()=>{
+ if(!canManage)return;const c=currentCategory();if(!c)return;
+ const yes=await window.glassConfirm('Удалить раздел «'+c.name+'»? Раздел можно удалить только после переноса всех его мастеров.',{title:'Удаление раздела',confirmText:'Удалить',danger:true});
+ if(!yes)return;
+ try{const r=await fetch('/api/master-categories/'+c.id,{method:'DELETE',credentials:'same-origin'});await readApiResponse(r);selectedCategoryId=null;await load();window.glassAlert('Раздел удалён');}catch(e){window.glassAlert(e.message);}
+};
+window.chooseMasterCategory=async()=>{
+ if(!canManage||!categories.length)return;
+ const selected=await window.glassSelect('Выбери мир',categories.map(c=>({label:c.name,value:String(c.id)})),String(editorCategoryId||''));
+ if(selected!==null){editorCategoryId=Number(selected);el('masterCategoryLabel').textContent=categories.find(c=>c.id===editorCategoryId)?.name||'Выбрать раздел';}
+};
+window.openMasterEditor=m=>{
+ if(!canManage)return;if(!categories.length){window.glassAlert('Сначала создай раздел каталога');return;}
+ editingId=m?m.id:null;pendingAvatar=m?m.avatar||'':'';editorCategoryId=m?Number(m.category_id):selectedCategoryId;
+ el('masterEditorTitle').textContent=m?'Изменить мастера':'Добавить мастера';
+ el('masterFullName').value=m?m.full_name:'';el('masterDescription').value=m?m.description:'';el('masterLink').value=m?m.link:'';el('masterPhone').value=m?m.phone||'':'';
+ el('masterCategoryLabel').textContent=categories.find(c=>c.id===editorCategoryId)?.name||'Выбрать раздел';
+ el('masterAvatarFile').value='';el('masterAvatarPreview').src=pendingAvatar;el('masterEditorBackdrop').classList.remove('hidden');
+};
 window.closeMasterEditor=()=>{el('masterEditorBackdrop').classList.add('hidden');el('masterEditorForm').reset();};
-async function save(e){e.preventDefault();if(!canManage)return;const b=el('masterSaveButton');b.disabled=true;try{const file=el('masterAvatarFile').files[0];if(file){if(file.size>3145728)throw Error('Максимальный размер аватарки — 3 МБ');const fd=new FormData();fd.append('avatar',file);const up=await fetch('/api/masters/upload',{method:'POST',body:fd,credentials:'same-origin'}),ud=await readApiResponse(up);pendingAvatar=ud.avatar;}
-const payload={full_name:el('masterFullName').value.trim(),description:el('masterDescription').value.trim(),link:el('masterLink').value.trim(),phone:el('masterPhone').value.trim(),avatar:pendingAvatar};
-const r=await fetch(editingId?'/api/masters/'+editingId:'/api/masters',{method:editingId?'PATCH':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});await readApiResponse(r);closeMasterEditor();await load();window.glassAlert('Данные мастера сохранены');}catch(e){window.glassAlert(e.message);}finally{b.disabled=false;}}
-async function removeMaster(m){if(!canManage)return;const yes=await window.glassConfirm('Удалить данные мастера «'+m.full_name+'»? Аватарка также будет удалена.',{title:'Удаление мастера',confirmText:'Удалить',danger:true});if(!yes)return;try{const r=await fetch('/api/masters/'+m.id,{method:'DELETE',credentials:'same-origin'});await readApiResponse(r);await load();window.glassAlert('Мастер удалён');}catch(e){window.glassAlert(e.message);}}
+async function save(e){
+ e.preventDefault();if(!canManage)return;if(!editorCategoryId){window.glassAlert('Выбери раздел для мастера');return;}
+ const b=el('masterSaveButton');b.disabled=true;
+ try{
+  const file=el('masterAvatarFile').files[0];
+  if(file){if(file.size>3145728)throw Error('Максимальный размер аватарки — 3 МБ');const fd=new FormData();fd.append('avatar',file);const up=await fetch('/api/masters/upload',{method:'POST',body:fd,credentials:'same-origin'}),ud=await readApiResponse(up);pendingAvatar=ud.avatar;}
+  const payload={full_name:el('masterFullName').value.trim(),description:el('masterDescription').value.trim(),link:el('masterLink').value.trim(),phone:el('masterPhone').value.trim(),avatar:pendingAvatar,category_id:editorCategoryId};
+  const r=await fetch(editingId?'/api/masters/'+editingId:'/api/masters',{method:editingId?'PATCH':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  await readApiResponse(r);closeMasterEditor();selectedCategoryId=editorCategoryId;await load();window.glassAlert('Данные мастера сохранены');
+ }catch(e){window.glassAlert(e.message);}finally{b.disabled=false;}
+}
+async function removeMaster(m){
+ if(!canManage)return;const yes=await window.glassConfirm('Удалить данные мастера «'+m.full_name+'»? Аватарка также будет удалена.',{title:'Удаление мастера',confirmText:'Удалить',danger:true});if(!yes)return;
+ try{const r=await fetch('/api/masters/'+m.id,{method:'DELETE',credentials:'same-origin'});await readApiResponse(r);await load();window.glassAlert('Мастер удалён');}catch(e){window.glassAlert(e.message);}
+}
+el('mastersTabs').addEventListener('click',e=>{const tab=e.target.closest('[data-category-id]');if(!tab)return;selectedCategoryId=Number(tab.dataset.categoryId);renderTabs();catalog();});
 el('mastersGrid').addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(!action)return;const m=masters.find(x=>x.id===Number(action.dataset.id));if(!m)return;if(action.dataset.action==='edit')openMasterEditor(m);if(action.dataset.action==='delete')removeMaster(m);});
 el('masterEditorForm')?.addEventListener('submit',save);
 el('masterAvatarFile')?.addEventListener('change',e=>{const file=e.target.files[0];if(file)el('masterAvatarPreview').src=URL.createObjectURL(file);});
