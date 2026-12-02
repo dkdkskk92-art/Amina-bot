@@ -165,6 +165,7 @@ class Master(db.Model):
     full_name = db.Column(db.String(120), nullable=False)
     description = db.Column(db.Text, nullable=False, default="")
     link = db.Column(db.String(500), nullable=True)
+    phone = db.Column(db.String(40), nullable=True)
     avatar = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=now_krasnoyarsk, nullable=False)
     updated_at = db.Column(db.DateTime, default=now_krasnoyarsk, onupdate=now_krasnoyarsk, nullable=False)
@@ -194,6 +195,8 @@ with app.app_context():
     try: db.session.execute(text("ALTER TABLE help_messages ADD COLUMN admin_id INTEGER REFERENCES users(id)")); db.session.commit()
     except: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE help_messages ADD COLUMN channel VARCHAR(20) DEFAULT 'admin'")); db.session.commit()
+    except: db.session.rollback()
+    try: db.session.execute(text("ALTER TABLE masters ADD COLUMN phone VARCHAR(40)")); db.session.commit()
     except: db.session.rollback()
 
     system_user = db.session.get(User, 777)
@@ -966,7 +969,7 @@ def health():
 # Каталог мастеров. Изменять данные и загружать изображения может только ID 1.
 def master_json(item):
     return {"id":item.id,"full_name":item.full_name,"description":item.description or "",
-            "link":item.link or "","avatar":item.avatar or ""}
+            "link":item.link or "","phone":item.phone or "","avatar":item.avatar or ""}
 
 def require_master_admin():
     actor=get_current_user()
@@ -978,6 +981,12 @@ def valid_master_link(value):
     value=(value or "").strip()
     if value and not re.match(r"^https?://",value,re.IGNORECASE):raise ValueError("Ссылка должна начинаться с https:// или http://")
     if len(value)>500:raise ValueError("Ссылка слишком длинная")
+    return value
+
+def valid_master_phone(value):
+    value=(value or "").strip()
+    if value and (len(value)>40 or not re.fullmatch(r"[+0-9() .-]+",value) or sum(ch.isdigit() for ch in value)<5):
+        raise ValueError("Проверь номер телефона: используй цифры, +, пробелы, скобки или дефисы")
     return value
 
 @app.route("/api/masters",methods=["GET"])
@@ -1027,12 +1036,14 @@ def api_master_create():
     name=(data.get("full_name") or "").strip()
     description=(data.get("description") or "").strip()
     avatar=(data.get("avatar") or "").strip()
-    try:link=valid_master_link(data.get("link"))
+    try:
+        link=valid_master_link(data.get("link"))
+        phone=valid_master_phone(data.get("phone"))
     except ValueError as error:return jsonify({"error":str(error)}),400
     if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
     if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
     if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
-    item=Master(full_name=name,description=description,link=link,avatar=avatar or None)
+    item=Master(full_name=name,description=description,link=link,phone=phone,avatar=avatar or None)
     db.session.add(item);db.session.commit()
     return jsonify(master_json(item)),201
 
@@ -1046,13 +1057,15 @@ def api_master_update(master_id):
     name=(data.get("full_name",item.full_name) or "").strip()
     description=(data.get("description",item.description) or "").strip()
     avatar=(data.get("avatar",item.avatar) or "").strip()
-    try:link=valid_master_link(data.get("link",item.link))
+    try:
+        link=valid_master_link(data.get("link",item.link))
+        phone=valid_master_phone(data.get("phone",item.phone))
     except ValueError as error:return jsonify({"error":str(error)}),400
     if not name or len(name)>120:return jsonify({"error":"Укажи имя и фамилию (до 120 символов)"}),400
     if len(description)>3000:return jsonify({"error":"Описание — не более 3000 символов"}),400
     if avatar and not re.fullmatch(r"/master-avatars/[a-f0-9]{32}\.webp",avatar):return jsonify({"error":"Некорректная аватарка"}),400
     old=item.avatar
-    item.full_name,item.description,item.link,item.avatar=name,description,link,avatar or None
+    item.full_name,item.description,item.link,item.phone,item.avatar=name,description,link,phone,avatar or None
     db.session.commit()
     if old and old!=item.avatar:
         old_name=os.path.basename(old)
