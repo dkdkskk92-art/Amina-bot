@@ -66,9 +66,8 @@
         {% else %}
             <form method="post" action="/user/{{ target.id }}/action" style="display:flex; gap:5px;">
                 <input type="hidden" name="action" value="mute">
-                <select name="minutes" style="width:auto; margin:0; padding:10px; border-radius:12px; background:rgba(255,255,255,0.8);">
-                    <option value="10">10 мин</option><option value="60">1 час</option><option value="360">6 часов</option><option value="1440">24 часа</option><option value="4320">3 дня</option>
-                </select>
+                <input type="hidden" name="minutes" id="muteMinutes" value="10">
+                <button type="button" id="muteMinutesSelectButton" style="width:auto; padding:10px 12px; font-size:14px; border-radius:12px; background:rgba(255,255,255,0.8); color:#222;"><span id="muteMinutesSelectLabel">10 мин</span> ⌄</button>
                 <button class="btn-danger" style="width:auto; padding:10px 15px; font-size:14px;">Мут</button>
             </form>
         {% endif %}
@@ -80,4 +79,9 @@
     <a href="javascript:history.back()" class="btn-secondary" style="display:inline-block; padding: 10px 20px; border-radius: 14px; text-decoration: none;">← Назад</a>
 </div>
 
+<script>
+(()=>{
+const init=()=>{const b=document.getElementById('muteMinutesSelectButton'),i=document.getElementById('muteMinutes'),l=document.getElementById('muteMinutesSelectLabel');if(!b||!i||!l||b.dataset.ready)return;b.dataset.ready='1';b.addEventListener('click',async()=>{const opts=[{label:'10 мин',value:'10'},{label:'1 час',value:'60'},{label:'6 часов',value:'360'},{label:'24 часа',value:'1440'},{label:'3 дня',value:'4320'}];const v=await window.glassSelect('Длительность мута',opts,i.value);if(v===null||v===undefined)return;i.value=v;l.textContent=opts.find(o=>o.value===v)?.label||'10 мин';});};document.addEventListener('app:page-ready',init);init();
+})();
+</script>
 {% endblock %}

@@ -134,7 +134,7 @@
                 const checkedCount = document.querySelectorAll('.sphere-checkbox:checked').length;
                 if (checkedCount > 2) {
                     box.checked = false;
-                    alert('Можно выбрать не более 2 сфер.');
+                    window.glassAlert('Можно выбрать не более 2 сфер.');
                 }
             });
         });
