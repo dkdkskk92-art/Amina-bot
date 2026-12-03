@@ -112,6 +112,7 @@ function initDesktopScrollbar(){
  let dragging=false,startY=0,startScroll=0;
  const update=()=>{
   if(!bar.isConnected)return;
+  if(!el('mastersGrid')){bar._cleanup?.();bar.remove();return;}
   const max=scroller.scrollHeight-scroller.clientHeight,trackHeight=track.clientHeight;
   if(max<=1||trackHeight<=0){bar.hidden=true;return;}
   bar.hidden=false;
