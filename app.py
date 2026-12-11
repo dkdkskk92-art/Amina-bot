@@ -633,6 +633,49 @@ def login():
         flash("Неверная почта или пароль", "error")
     return render_template("login.html")
 
+@app.route("/password-reset", methods=["GET", "POST"])
+@limiter.limit("3 per hour", methods=["POST"])
+def password_reset():
+    if request.method == "POST":
+        email = normalize_email(request.form.get("email"))
+        user = User.query.filter(db.func.lower(User.email) == email, User.email_verified == True).first()
+        if user and email_configured():
+            try:
+                issue_email_code(user, "password_reset", force=True)
+                session["pending_password_reset_user_id"] = user.id
+                flash("Если адрес зарегистрирован, код отправлен на почту.", "success")
+                return redirect(url_for("password_reset_confirm"))
+            except Exception:
+                app.logger.exception("Password reset email failed")
+        flash("Если адрес зарегистрирован и подтверждён, мы отправили код. Проверьте почту.", "success")
+    return render_template("password_reset.html")
+
+@app.route("/password-reset/confirm", methods=["GET", "POST"])
+@limiter.limit("5 per 10 minutes", methods=["POST"])
+def password_reset_confirm():
+    user_id = session.get("pending_password_reset_user_id")
+    user = db.session.get(User, user_id) if user_id else None
+    if not user or not user.email_verified:
+        session.pop("pending_password_reset_user_id", None)
+        return redirect(url_for("password_reset"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        password2 = request.form.get("password2", "")
+        if len(password) < 12 or not PASSWORD_RE.fullmatch(password):
+            flash("Пароль должен содержать 12–64 символа: только буквы и цифры.", "error")
+        elif password != password2:
+            flash("Пароли не совпадают.", "error")
+        else:
+            ok, message = verify_email_code(user, "password_reset", request.form.get("code", ""))
+            if ok:
+                user.set_password(password)
+                db.session.commit()
+                session.clear()
+                flash("Пароль изменён. Теперь войдите с новым паролем.", "success")
+                return redirect(url_for("login"))
+            flash(message, "error")
+    return render_template("verify_code.html", email=user.email, purpose="reset")
+
 @app.route("/auth/yandex")
 @limiter.limit("10 per minute")
 def yandex_login():
