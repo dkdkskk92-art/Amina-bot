@@ -3,20 +3,14 @@
 {% block content %}
 <h1>Вход</h1>
 <form method="post">
-    <input name="username" placeholder="Логин" required>
-    <div style="position: relative;">
-        <input name="password" type="password" id="passLogin" placeholder="Пароль" required style="padding-right: 40px;">
-        <span onclick="togglePass('passLogin')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
+    <input type="email" name="email" placeholder="Электронная почта" autocomplete="email" required>
+    <div style="position:relative">
+        <input name="password" type="password" id="passLogin" placeholder="Пароль" autocomplete="current-password" required style="padding-right:44px">
+        <span onclick="togglePass('passLogin')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
     </div>
     <button type="submit">Войти</button>
 </form>
-<p style="text-align:center; margin-top:15px;">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
-
-<script>
-function togglePass(id) {
-    var x = document.getElementById(id);
-    if (x.type === "password") { x.type = "text"; } 
-    else { x.type = "password"; }
-}
-</script>
+<a href="{{ url_for('yandex_login') }}" data-no-ajax style="display:block;text-align:center;margin-top:14px;padding:14px;border:1px solid rgba(255,255,255,.55);border-radius:24px;background:rgba(255,255,255,.25)">Войти через Яндекс ID</a>
+<p style="text-align:center;margin-top:15px">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+<script>function togglePass(id){var x=document.getElementById(id);x.type=x.type==="password"?"text":"password";}</script>
 {% endblock %}
