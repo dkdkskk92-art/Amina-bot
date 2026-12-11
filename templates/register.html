@@ -3,34 +3,26 @@
 {% block content %}
 <h1>Регистрация</h1>
 <form method="post">
-    <input name="username" placeholder="Имя (Логин)" value="{{ username or '' }}" required>
+    <input type="email" name="email" placeholder="Электронная почта" value="{{ email or '' }}" autocomplete="email" required>
+    <input name="username" placeholder="Имя (Логин)" value="{{ username or '' }}" maxlength="32" required>
     <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}" maxlength="32">
     {% if needs_owner_bootstrap %}
-    <div style="margin:12px 0;">
+    <div style="margin:12px 0">
         <input name="owner_token" type="password" placeholder="Ключ первичной настройки владельца" autocomplete="off" required>
-        <small>Нужен только при создании первой учётной записи. Ключ задаётся в переменных окружения Bothost: OWNER_BOOTSTRAP_TOKEN.</small>
+        <small>Нужен только для первой учётной записи. Ключ задаётся в Bothost: OWNER_BOOTSTRAP_TOKEN.</small>
     </div>
     {% endif %}
-    
-    <div style="position: relative;">
-        <input name="password" type="password" id="pass1" placeholder="Пароль (мин. 12 символов)" required style="padding-right: 40px;">
-        <span onclick="togglePass('pass1')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
+    <div style="position:relative">
+        <input name="password" type="password" id="pass1" placeholder="Пароль (мин. 12 символов)" autocomplete="new-password" required style="padding-right:44px">
+        <span onclick="togglePass('pass1')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
     </div>
-    
-    <div style="position: relative;">
-        <input name="password2" type="password" id="pass2" placeholder="Повтори пароль" required style="padding-right: 40px;">
-        <span onclick="togglePass('pass2')" style="position:absolute; right:15px; top:15px; cursor:pointer; user-select:none;">👁️</span>
+    <div style="position:relative">
+        <input name="password2" type="password" id="pass2" placeholder="Повтори пароль" autocomplete="new-password" required style="padding-right:44px">
+        <span onclick="togglePass('pass2')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
     </div>
-    
     <button type="submit">Создать аккаунт</button>
 </form>
-<p style="text-align:center; margin-top:15px;">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
-
-<script>
-function togglePass(id) {
-    var x = document.getElementById(id);
-    if (x.type === "password") { x.type = "text"; } 
-    else { x.type = "password"; }
-}
-</script>
+<a href="{{ url_for('yandex_login') }}" data-no-ajax style="display:block;text-align:center;margin-top:14px;padding:14px;border:1px solid rgba(255,255,255,.55);border-radius:24px;background:rgba(255,255,255,.25)">Зарегистрироваться через Яндекс ID</a>
+<p style="text-align:center;margin-top:15px">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
+<script>function togglePass(id){var x=document.getElementById(id);x.type=x.type==="password"?"text":"password";}</script>
 {% endblock %}
