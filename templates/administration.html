@@ -14,10 +14,10 @@
     <h3 style="text-align: center; margin-bottom: 15px; color: #111;">Права и возможности</h3>
     
     <div style="margin-bottom: 12px;">
-        <b style="color: #991b1b;">👑 Тех. админ:</b> Полный доступ. Выдает права (Со-владельца, Админа, Модератора), банит, мутит, удаляет/закрепляет сообщения.
+        <b style="color: #991b1b;">👑 Владелец:</b> Полный доступ. Выдает права (Со-владельца, Админа, Модератора), банит, мутит, удаляет/закрепляет сообщения.
     </div>
     <div style="margin-bottom: 12px;">
-        <b style="color: #991b1b;">🤝 Со-владелец:</b> Все права Тех. админа, <i>кроме</i> управления самим Тех. админом и другими Со-владельцами. Может банить, выдавать Админов и Модеров.
+        <b style="color: #991b1b;">🤝 Со-владелец:</b> Все права Владелеца, <i>кроме</i> управления самим Владелецом и другими Со-владельцами. Может банить, выдавать Админов и Модеров.
     </div>
     <div style="margin-bottom: 12px;">
         <b style="color: #b45309;">🛡️ Админ:</b> Выдает Модеров, банит обычных юзеров и модеров. Не может как-либо сделать Совладельцам и другим Админам. Мутит, удаляет/закрепляет сообщения.
@@ -30,7 +30,7 @@
 {% if owner %}
 <div style="background: rgba(254, 243, 199, 0.8); padding: 15px; border-radius: 15px; margin-bottom: 15px; border: 1px solid rgba(245, 158, 11, 0.5); display: flex; justify-content: space-between; align-items: center;">
     <div>
-        <div style="font-size: 12px; text-transform: uppercase; color: #b45309; font-weight: bold; margin-bottom: 5px;">Тех. админ (ID: {{ owner.id }})</div>
+        <div style="font-size: 12px; text-transform: uppercase; color: #b45309; font-weight: bold; margin-bottom: 5px;">Владелец (ID: {{ owner.id }})</div>
         <a href="/user/{{ owner.id }}" style="font-size: 18px; font-weight: bold; color: #92400e;">{{ owner.username }}</a>
     </div>
     {% if owner.id != session.get('user_id') %}
