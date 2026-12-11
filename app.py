@@ -3,7 +3,13 @@ import re
 import html
 import secrets
 import hmac
+import hashlib
+import json
+import smtplib
 import sqlite3
+import urllib.parse
+import urllib.request
+from email.message import EmailMessage
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text
@@ -95,6 +101,9 @@ class User(db.Model):
     role = db.Column(db.String(20), default="user", nullable=False)
     is_banned = db.Column(db.Boolean, default=False, nullable=False)
     mute_until = db.Column(db.DateTime, nullable=True)
+    email = db.Column(db.String(254), unique=True, nullable=True, index=True)
+    email_verified = db.Column(db.Boolean, nullable=False, default=False)
+    yandex_id = db.Column(db.String(128), unique=True, nullable=True, index=True)
 
     def set_password(self, password: str):
         self.password_hash = generate_password_hash(password)
@@ -102,6 +111,18 @@ class User(db.Model):
         return check_password_hash(self.password_hash, password)
     def is_muted(self):
         return self.mute_until and self.mute_until > now_krasnoyarsk()
+
+
+class EmailCode(db.Model):
+    __tablename__ = "email_codes"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    purpose = db.Column(db.String(32), nullable=False)
+    code_hash = db.Column(db.String(64), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    sent_at = db.Column(db.DateTime, nullable=False, default=now_krasnoyarsk)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    yandex_id = db.Column(db.String(128), nullable=True)
 
 class Message(db.Model):
     __tablename__ = "messages"
@@ -189,6 +210,18 @@ class Master(db.Model):
 # ============================================================
 with app.app_context():
     db.create_all()
+
+    # Поля способов входа добавляются без удаления и перенумерации существующих пользователей.
+    try: db.session.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(254)")); db.session.commit()
+    except Exception: db.session.rollback()
+    try: db.session.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 0")); db.session.commit()
+    except Exception: db.session.rollback()
+    try: db.session.execute(text("ALTER TABLE users ADD COLUMN yandex_id VARCHAR(128)")); db.session.commit()
+    except Exception: db.session.rollback()
+    try: db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users(email)")); db.session.commit()
+    except Exception: db.session.rollback()
+    try: db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_yandex_id ON users(yandex_id)")); db.session.commit()
+    except Exception: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE messages ADD COLUMN reply_to_id INTEGER")); db.session.commit()
     except: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE messages ADD COLUMN is_edited BOOLEAN DEFAULT 0")); db.session.commit()
@@ -242,6 +275,120 @@ with app.app_context():
 USERNAME_RE = re.compile(r"^[а-яА-ЯёЁ0-9_]{3,32}$")
 STAFF_ROLES = {"owner", "co_owner", "admin", "moderator"}
 PASSWORD_RE = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9]{12,64}$")
+
+
+EMAIL_RE = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+OTP_PURPOSE_EMAIL = "email_verify"
+OTP_PURPOSE_YANDEX = "yandex_link"
+
+def normalize_email(value):
+    return (value or "").strip().lower()
+
+def email_configured():
+    return bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_FROM"))
+
+def send_security_email(recipient, subject, body):
+    host = os.environ.get("SMTP_HOST")
+    sender = os.environ.get("SMTP_FROM")
+    if not host or not sender:
+        raise RuntimeError("Почтовый сервер не настроен: задайте SMTP_HOST и SMTP_FROM в Bothost.")
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(body)
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    timeout = 15
+    if os.environ.get("SMTP_USE_SSL", "0") == "1":
+        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+            if os.environ.get("SMTP_USERNAME"):
+                smtp.login(os.environ["SMTP_USERNAME"], os.environ.get("SMTP_PASSWORD", ""))
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=timeout) as smtp:
+            smtp.ehlo()
+            if os.environ.get("SMTP_USE_TLS", "1") == "1":
+                smtp.starttls()
+                smtp.ehlo()
+            if os.environ.get("SMTP_USERNAME"):
+                smtp.login(os.environ["SMTP_USERNAME"], os.environ.get("SMTP_PASSWORD", ""))
+            smtp.send_message(message)
+
+def otp_digest(code, user_id, purpose):
+    secret = app.config["SECRET_KEY"]
+    if isinstance(secret, str):
+        secret = secret.encode("utf-8")
+    return hmac.new(secret, f"{user_id}:{purpose}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, yandex_id=None, force=False):
+    now = now_krasnoyarsk()
+    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
+    if record and not force and now - record.sent_at < timedelta(seconds=60):
+        return False, "Повторно отправить код можно через минуту."
+    code = f"{secrets.randbelow(100000000):08d}"
+    if not record:
+        record = EmailCode(user_id=user.id, purpose=purpose)
+        db.session.add(record)
+    record.code_hash = otp_digest(code, user.id, purpose)
+    record.expires_at = now + timedelta(minutes=10)
+    record.sent_at = now
+    record.attempts = 0
+    record.yandex_id = yandex_id
+    db.session.commit()
+    subject = "Код подтверждения Amina-bot"
+    body = (f"Ваш код: {code}\\n\\nКод действует 10 минут.\\n"
+            "Не сообщайте его другим людям. Если вы не запрашивали код, просто проигнорируйте письмо.")
+    try:
+        send_security_email(user.email, subject, body)
+    except Exception:
+        db.session.delete(record)
+        db.session.commit()
+        app.logger.exception("Не удалось отправить код подтверждения")
+        raise
+    return True, "Код отправлен на вашу почту."
+
+def verify_email_code(user, purpose, code):
+    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
+    if not record:
+        return False, "Запросите новый код."
+    now = now_krasnoyarsk()
+    if record.expires_at <= now:
+        db.session.delete(record)
+        db.session.commit()
+        return False, "Срок действия кода истёк. Запросите новый."
+    if record.attempts >= 5:
+        db.session.delete(record)
+        db.session.commit()
+        return False, "Превышено число попыток. Запросите новый код."
+    if not re.fullmatch(r"[0-9]{8}", code or "") or not hmac.compare_digest(record.code_hash, otp_digest(code, user.id, purpose)):
+        record.attempts += 1
+        db.session.commit()
+        return False, "Неверный код."
+    db.session.delete(record)
+    db.session.commit()
+    return True, "Код подтверждён."
+
+def yandex_configured():
+    return bool(os.environ.get("YANDEX_CLIENT_ID") and os.environ.get("YANDEX_CLIENT_SECRET"))
+
+def yandex_redirect_uri():
+    return os.environ.get("YANDEX_REDIRECT_URI") or url_for("yandex_callback", _external=True, _scheme="https")
+
+def yandex_request(url, data=None, token=None):
+    headers = {"Accept": "application/json", "User-Agent": "Amina-bot"}
+    if token:
+        headers["Authorization"] = "OAuth " + token
+    payload = urllib.parse.urlencode(data).encode("utf-8") if data else None
+    req = urllib.request.Request(url, data=payload, headers=headers, method="POST" if payload else "GET")
+    with urllib.request.urlopen(req, timeout=15) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+def unique_yandex_username(yandex_id):
+    suffix = re.sub(r"\\D", "", str(yandex_id))[-8:] or secrets.token_hex(4)
+    candidate = "Яндекс" + suffix
+    while User.query.filter_by(username=candidate).first():
+        candidate = "Яндекс" + secrets.token_hex(4)
+    return candidate
 
 def validate_registration(username, password, password2):
     errors = []
@@ -359,10 +506,12 @@ def register():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         lastname = request.form.get("lastname", "").strip()
+        email = normalize_email(request.form.get("email"))
         password = request.form.get("password", "")
         password2 = request.form.get("password2", "")
-
         errors = validate_registration(username, password, password2)
+        if not EMAIL_RE.fullmatch(email) or len(email) > 254:
+            errors.append("Укажи корректный адрес электронной почты.")
         if len(lastname) > 32:
             errors.append("Фамилия: не более 32 символов")
         if needs_owner_bootstrap:
@@ -370,32 +519,68 @@ def register():
             supplied_token = request.form.get("owner_token", "")
             if not bootstrap_token or not supplied_token or not hmac.compare_digest(bootstrap_token, supplied_token):
                 errors.append("Первичная регистрация закрыта: настройте OWNER_BOOTSTRAP_TOKEN в переменных окружения Bothost.")
-        if not errors and User.query.filter_by(username=username).first():
+        if User.query.filter_by(username=username).first():
             errors.append("Такой логин уже занят")
-
+        if User.query.filter_by(email=email).first():
+            errors.append("Этот адрес электронной почты уже зарегистрирован.")
+        if not email_configured():
+            errors.append("Отправка писем ещё не настроена. Обратитесь к владельцу сайта.")
         if errors:
-            for e in errors: flash(e, "error")
-            return render_template("register.html", username=username, lastname=lastname, needs_owner_bootstrap=needs_owner_bootstrap)
-
-        user = User(id=1 if needs_owner_bootstrap else None, username=username, lastname=lastname, role="owner" if needs_owner_bootstrap else "user")
+            for error in errors: flash(error, "error")
+            return render_template("register.html", username=username, lastname=lastname, email=email, needs_owner_bootstrap=needs_owner_bootstrap)
+        user = User(username=username, lastname=lastname, email=email, email_verified=False,
+                    role="owner" if needs_owner_bootstrap else "user")
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
-
+        try:
+            issue_email_code(user)
+        except Exception:
+            db.session.delete(user)
+            db.session.commit()
+            flash("Не удалось отправить письмо. Проверьте адрес или попробуйте позже.", "error")
+            return render_template("register.html", username=username, lastname=lastname, email=email, needs_owner_bootstrap=needs_owner_bootstrap)
         session.clear()
-        session["user_id"] = user.id
-        flash("Добро пожаловать!", "success")
-        return redirect(url_for("profile"))
+        session["pending_email_user_id"] = user.id
+        flash("Мы отправили 8-значный код на вашу почту.", "success")
+        return redirect(url_for("verify_email"))
     return render_template("register.html", needs_owner_bootstrap=needs_owner_bootstrap)
+
+@app.route("/verify-email", methods=["GET", "POST"])
+@limiter.limit("10 per minute", methods=["POST"])
+def verify_email():
+    user_id = session.get("pending_email_user_id")
+    user = db.session.get(User, user_id) if user_id else None
+    if not user or user.email_verified:
+        session.pop("pending_email_user_id", None)
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        action = request.form.get("action", "verify")
+        if action == "resend":
+            try:
+                ok, message = issue_email_code(user)
+                flash(message, "success" if ok else "error")
+            except Exception:
+                flash("Не удалось отправить письмо. Попробуйте позже.", "error")
+        else:
+            ok, message = verify_email_code(user, OTP_PURPOSE_EMAIL, request.form.get("code", ""))
+            if ok:
+                user.email_verified = True
+                db.session.commit()
+                session.clear()
+                session["user_id"] = user.id
+                flash("Почта подтверждена. Добро пожаловать!", "success")
+                return redirect(url_for("profile"))
+            flash(message, "error")
+    return render_template("verify_code.html", email=user.email, purpose="email")
 
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        email = normalize_email(request.form.get("email"))
         password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
-
+        user = User.query.filter(db.func.lower(User.email) == email).first()
         if user and user.check_password(password):
             if user.is_banned:
                 flash("Ваш аккаунт заблокирован администрацией.", "error")
@@ -403,12 +588,133 @@ def login():
             if user.role == "system":
                 flash("Вход в системный аккаунт запрещен.", "error")
                 return render_template("login.html")
-                
+            if not user.email_verified:
+                session["pending_email_user_id"] = user.id
+                flash("Сначала подтвердите адрес электронной почты.", "error")
+                return redirect(url_for("verify_email"))
             session.clear()
             session["user_id"] = user.id
             return redirect(url_for("profile"))
-        flash("Неверный логин или пароль", "error")
+        flash("Неверная почта или пароль", "error")
     return render_template("login.html")
+
+@app.route("/auth/yandex")
+@limiter.limit("10 per minute")
+def yandex_login():
+    if not yandex_configured():
+        flash("Вход через Яндекс ID пока не настроен владельцем сайта.", "error")
+        return redirect(url_for("login"))
+    state = secrets.token_urlsafe(32)
+    session["yandex_oauth_state"] = state
+    session["yandex_link_user_id"] = session.get("user_id")
+    params = urllib.parse.urlencode({
+        "response_type": "code",
+        "client_id": os.environ["YANDEX_CLIENT_ID"],
+        "redirect_uri": yandex_redirect_uri(),
+        "state": state,
+        "scope": "login:info login:email"
+    })
+    return redirect("https://oauth.yandex.ru/authorize?" + params)
+
+@app.route("/auth/yandex/callback")
+@limiter.limit("10 per minute")
+def yandex_callback():
+    expected_state = session.pop("yandex_oauth_state", None)
+    returned_state = request.args.get("state")
+    code = request.args.get("code")
+    if not expected_state or not returned_state or not hmac.compare_digest(expected_state, returned_state) or not code:
+        flash("Не удалось подтвердить авторизацию Яндекса. Попробуйте снова.", "error")
+        return redirect(url_for("login"))
+    try:
+        token_data = yandex_request("https://oauth.yandex.ru/token", {
+            "grant_type": "authorization_code", "code": code,
+            "client_id": os.environ["YANDEX_CLIENT_ID"],
+            "client_secret": os.environ["YANDEX_CLIENT_SECRET"],
+            "redirect_uri": yandex_redirect_uri()
+        })
+        token = token_data.get("access_token")
+        if not token:
+            raise RuntimeError("Yandex did not return access token")
+        profile = yandex_request("https://login.yandex.ru/info?format=json", token=token)
+        yandex_id = str(profile.get("id") or "")
+        if not yandex_id:
+            raise RuntimeError("Yandex profile has no ID")
+    except Exception:
+        app.logger.exception("Yandex OAuth failed")
+        flash("Яндекс не подтвердил вход. Попробуйте ещё раз.", "error")
+        return redirect(url_for("login"))
+
+    link_user_id = session.pop("yandex_link_user_id", None)
+    if link_user_id:
+        current = db.session.get(User, link_user_id)
+        if not current or session.get("user_id") != current.id or not current.email_verified:
+            flash("Для привязки сначала войдите в подтверждённый аккаунт по почте.", "error")
+            return redirect(url_for("login"))
+        existing = User.query.filter_by(yandex_id=yandex_id).first()
+        if existing and existing.id != current.id:
+            flash("Этот Яндекс ID уже привязан к другому аккаунту.", "error")
+            return redirect(url_for("profile"))
+        try:
+            ok, message = issue_email_code(current, OTP_PURPOSE_YANDEX, yandex_id=yandex_id, force=True)
+        except Exception:
+            flash("Не удалось отправить код для подтверждения привязки.", "error")
+            return redirect(url_for("profile"))
+        session["pending_yandex_link_user_id"] = current.id
+        flash(message + " Введите его, чтобы завершить привязку Яндекс ID.", "success")
+        return redirect(url_for("verify_yandex_link"))
+
+    user = User.query.filter_by(yandex_id=yandex_id).first()
+    if not user:
+        yandex_email = normalize_email(profile.get("default_email") or "")
+        if yandex_email and not EMAIL_RE.fullmatch(yandex_email):
+            yandex_email = ""
+        if yandex_email:
+            user = User.query.filter_by(email=yandex_email).first()
+            if user:
+                flash("Этот адрес уже используется. Войдите по почте и привяжите Яндекс ID из своего аккаунта.", "error")
+                return redirect(url_for("login"))
+        username = unique_yandex_username(yandex_id)
+        display_name = (profile.get("display_name") or "").strip()
+        parts = display_name.split(" ", 1)
+        user = User(username=username, lastname=(parts[1][:32] if len(parts) > 1 else None),
+                    email=yandex_email or None, email_verified=bool(yandex_email), yandex_id=yandex_id, role="user")
+        user.set_password(secrets.token_urlsafe(48))
+        db.session.add(user)
+        db.session.commit()
+    if user.is_banned:
+        flash("Ваш аккаунт заблокирован администрацией.", "error")
+        return redirect(url_for("login"))
+    session.clear()
+    session["user_id"] = user.id
+    return redirect(url_for("profile"))
+
+@app.route("/auth/yandex/link/verify", methods=["GET", "POST"])
+@limiter.limit("10 per minute", methods=["POST"])
+def verify_yandex_link():
+    user_id = session.get("pending_yandex_link_user_id")
+    user = db.session.get(User, user_id) if user_id else None
+    if not user or session.get("user_id") != user.id:
+        session.pop("pending_yandex_link_user_id", None)
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        if request.form.get("action") == "resend":
+            try:
+                ok, message = issue_email_code(user, OTP_PURPOSE_YANDEX,
+                    yandex_id=(EmailCode.query.filter_by(user_id=user.id, purpose=OTP_PURPOSE_YANDEX).first() or EmailCode()).yandex_id)
+                flash(message, "success" if ok else "error")
+            except Exception:
+                flash("Не удалось отправить новый код.", "error")
+        else:
+            record = EmailCode.query.filter_by(user_id=user.id, purpose=OTP_PURPOSE_YANDEX).first()
+            ok, message = verify_email_code(user, OTP_PURPOSE_YANDEX, request.form.get("code", ""))
+            if ok and record and record.yandex_id:
+                user.yandex_id = record.yandex_id
+                db.session.commit()
+                session.pop("pending_yandex_link_user_id", None)
+                flash("Яндекс ID успешно привязан к вашему аккаунту.", "success")
+                return redirect(url_for("profile"))
+            flash(message, "error")
+    return render_template("verify_code.html", email=user.email, purpose="yandex")
 
 @app.route("/logout")
 def logout():
