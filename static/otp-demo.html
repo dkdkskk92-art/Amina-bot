@@ -65,9 +65,9 @@ h1 span{color:var(--gold)}
 (()=>{
  const form=document.getElementById('otpForm'),grid=document.getElementById('codeGrid'),inputs=[...grid.querySelectorAll('input')],mark=document.getElementById('successMark'),status=document.getElementById('status'),button=document.getElementById('verify'),heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),resend=document.getElementById('resend');
  inputs.forEach((input,i)=>{
-  input.addEventListener('input',()=>{input.value=input.value.replace(/\\D/g,'').slice(0,1);if(input.value&&inputs[i+1])inputs[i+1].focus();});
+  input.addEventListener('input',()=>{input.value=input.value.replace(/\D/g,'').slice(0,1);if(input.value&&inputs[i+1])inputs[i+1].focus();});
   input.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!input.value&&inputs[i-1])inputs[i-1].focus();if(e.key==='ArrowLeft'&&inputs[i-1])inputs[i-1].focus();if(e.key==='ArrowRight'&&inputs[i+1])inputs[i+1].focus();});
-  input.addEventListener('paste',e=>{const value=(e.clipboardData||window.clipboardData).getData('text').replace(/\\D/g,'').slice(0,8);if(value){e.preventDefault();value.split('').forEach((n,j)=>inputs[j].value=n);inputs[Math.min(value.length,7)].focus();}});
+  input.addEventListener('paste',e=>{const value=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,8);if(value){e.preventDefault();value.split('').forEach((n,j)=>inputs[j].value=n);inputs[Math.min(value.length,7)].focus();}});
  });
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const tiles=()=>[...grid.querySelectorAll('.digit')];
