@@ -262,7 +262,7 @@ with app.app_context():
         Master.query.filter(Master.category_id.is_(None)).update({Master.category_id: first_master_category.id}, synchronize_session=False)
         db.session.commit()
 
-    # Перенос системного аккаунта с ID SYSTEM_USER_ID на отрицательный служебный ID.
+    # Перенос системного аккаунта с прежнего ID на отрицательный служебный ID.
     # Ссылки на него сохраняются, обычные пользовательские ID не меняются.
     system_user = User.query.filter_by(role="system").order_by(User.id.asc()).first()
     if not system_user:
@@ -306,7 +306,7 @@ with app.app_context():
         db.session.commit()
         app.logger.info("Создан отдельный системный аккаунт с непользовательским ID.")
 
-    # В PostgreSQL после старого явного ID SYSTEM_USER_ID сбрасываем sequence на максимум
+    # В PostgreSQL после прежнего явного ID системы сбрасываем sequence на максимум
     # среди обычных положительных ID, чтобы следующая регистрация получила следующий номер.
     if db.engine.dialect.name == "postgresql":
         db.session.execute(text("""
@@ -1231,6 +1231,85 @@ def administration():
     owner = User.query.filter_by(role="owner").first()
     staff = User.query.filter(User.role.in_(["co_owner", "admin", "moderator"])).order_by(User.id).all()
     return render_template("administration.html", owner=owner, staff=staff)
+
+@app.route("/owner/transfer", methods=["POST"])
+@limiter.limit("3 per hour", methods=["POST"])
+def owner_transfer():
+    owner = get_current_user()
+    if not owner or owner.role != "owner":
+        return jsonify({"error": "Только действующий владелец может передать права."}), 403
+
+    purpose = "owner_transfer"
+    action = request.form.get("action", "start")
+
+    if action == "start":
+        try:
+            target_id = int(request.form.get("target_id", ""))
+        except (TypeError, ValueError):
+            flash("Укажи корректный ID пользователя.", "error")
+            return redirect(url_for("administration"))
+
+        target = db.session.get(User, target_id)
+        if not target or target.id == owner.id or target.role == "system" or target.is_banned:
+            flash("Такого доступного пользователя нет.", "error")
+            return redirect(url_for("administration"))
+        if not owner.email or not owner.email_verified:
+            flash("Перед передачей прав подтверди свою почту в профиле.", "error")
+            return redirect(url_for("administration"))
+        if not email_configured():
+            flash("Почтовый сервер не настроен. Передача прав пока недоступна.", "error")
+            return redirect(url_for("administration"))
+        try:
+            ok, message = issue_email_code(owner, purpose=purpose, yandex_id=str(target.id))
+            flash(message, "success" if ok else "error")
+        except Exception:
+            flash("Не удалось отправить код подтверждения.", "error")
+        return redirect(url_for("administration"))
+
+    if action == "confirm":
+        record = EmailCode.query.filter_by(user_id=owner.id, purpose=purpose).first()
+        if not record:
+            flash("Сначала запроси код передачи прав.", "error")
+            return redirect(url_for("administration"))
+        try:
+            target_id = int(record.yandex_id or "")
+        except (TypeError, ValueError):
+            db.session.delete(record)
+            db.session.commit()
+            flash("Запрос передачи повреждён. Начни заново.", "error")
+            return redirect(url_for("administration"))
+
+        ok, message = verify_email_code(owner, purpose, request.form.get("code", ""))
+        if not ok:
+            flash(message, "error")
+            return redirect(url_for("administration"))
+
+        try:
+            # Повторно проверяем обе записи непосредственно перед сменой владельца.
+            current_owner = User.query.filter_by(role="owner").with_for_update().first()
+            target = db.session.get(User, target_id)
+            if not current_owner or current_owner.id != owner.id:
+                db.session.rollback()
+                flash("Владелец уже изменился. Передача отменена.", "error")
+                return redirect(url_for("administration"))
+            if not target or target.id == owner.id or target.role == "system" or target.is_banned:
+                db.session.rollback()
+                flash("Получатель больше не подходит для передачи прав.", "error")
+                return redirect(url_for("administration"))
+            target.role = "owner"
+            current_owner.role = "user"
+            db.session.add(ActionLog(user_id=current_owner.id, action=f"Передал права владельца пользователю {target.username} (ID {target.id})"))
+            db.session.commit()
+            flash(f"Права владельца переданы пользователю {target.username}.", "success")
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Ошибка передачи прав владельца")
+            flash("Не удалось завершить передачу. Попробуй ещё раз.", "error")
+        return redirect(url_for("administration"))
+
+    flash("Неизвестное действие.", "error")
+    return redirect(url_for("administration"))
+
 
 @app.route("/logs")
 def logs():
