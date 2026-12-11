@@ -362,6 +362,10 @@ def verify_email_code(user, purpose, code):
         return False, "Превышено число попыток. Запросите новый код."
     if not re.fullmatch(r"[0-9]{8}", code or "") or not hmac.compare_digest(record.code_hash, otp_digest(code, user.id, purpose)):
         record.attempts += 1
+        if record.attempts >= 5:
+            db.session.delete(record)
+            db.session.commit()
+            return False, "Превышено число попыток. Запросите новый код."
         db.session.commit()
         return False, "Неверный код."
     db.session.delete(record)
@@ -740,7 +744,7 @@ def yandex_callback():
             flash("Этот Яндекс ID уже привязан к другому аккаунту.", "error")
             return redirect(url_for("profile"))
         try:
-            ok, message = issue_email_code(current, OTP_PURPOSE_YANDEX, yandex_id=yandex_id, force=True)
+            ok, message = issue_email_code(current, OTP_PURPOSE_YANDEX, yandex_id=yandex_id)
         except Exception:
             flash("Не удалось отправить код для подтверждения привязки.", "error")
             return redirect(url_for("profile"))
