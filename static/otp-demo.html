@@ -51,7 +51,7 @@ h1 span{color:var(--gold)}
   <form id="otpForm">
     <div class="code-stage">
       <div class="code-grid" id="codeGrid" aria-label="8-значный код">
-        ${Array.from({length:8},(_,i)=>'<label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра '+(i+1)+'" '+(i===0?'autofocus':'')+'></label>').join('')}
+        <label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 1" autofocus></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 2" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 3" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 4" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 5" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 6" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 7" ></label><label class="digit"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" pattern="[0-9]" aria-label="Цифра 8" ></label>
       </div>
       <div class="success-mark" id="successMark" aria-label="Успешно"><svg viewBox="0 0 36 36"><path d="m7 19 7 7L29 10"/></svg></div>
     </div>
