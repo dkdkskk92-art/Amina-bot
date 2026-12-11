@@ -120,6 +120,18 @@
             <button type="button" id="genderSelectButton" class="gender-select-trigger"><span id="genderSelectLabel">{{ user.gender or 'Не указан' }}</span><span aria-hidden="true">⌄</span></button>
         </div>
 
+
+        <div class="my-profile-row">
+            <span class="my-profile-label">Почта</span>
+            <span class="my-profile-value">{{ user.email or 'Не привязана' }}{% if user.email_verified %} · подтверждена{% endif %}</span>
+        </div>
+        <div class="my-profile-row">
+            <span class="my-profile-label">Яндекс ID</span>
+            <span class="my-profile-value">{{ 'Привязан' if user.yandex_id else 'Не привязан' }}</span>
+        </div>
+        {% if user.email_verified and not user.yandex_id %}
+        <a href="{{ url_for('yandex_login') }}" data-no-ajax class="my-profile-save" style="display:block;text-align:center;text-decoration:none">ПРИВЯЗАТЬ ЯНДЕКС ID</a>
+        {% endif %}
         <button class="my-profile-save" type="submit">СОХРАНИТЬ ПРОФИЛЬ</button>
     </form>
 </section>
