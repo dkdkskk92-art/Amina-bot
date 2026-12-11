@@ -37,6 +37,26 @@
         <a href="{{ url_for('chats_start', target_id=owner.id) }}" class="btn-secondary" style="width:auto; padding: 8px 12px; border-radius: 10px; font-size: 13px; text-decoration: none;">✉️ Написать</a>
     {% endif %}
 </div>
+    {% if session.get('user_id') == owner.id %}
+    <section style="background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);border-radius:18px;padding:16px;margin:18px 0;">
+        <h3 style="margin-bottom:8px;">Передача прав владельца</h3>
+        <p style="font-size:13px;color:#555;margin-bottom:12px;">Укажи ID зарегистрированного пользователя. На подтверждённую почту текущего владельца придёт одноразовый код. После его ввода права владельца перейдут выбранному аккаунту, а у тебя останутся обычные права пользователя.</p>
+        <form method="post" action="{{ url_for('owner_transfer') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="start">
+            <label for="owner-transfer-target" style="display:block;margin-bottom:6px;font-size:13px;">ID получателя</label>
+            <input id="owner-transfer-target" type="number" name="target_id" min="1" step="1" placeholder="Например, 12" required>
+            <button type="submit">Отправить код подтверждения</button>
+        </form>
+        <form method="post" action="{{ url_for('owner_transfer') }}" style="margin-top:14px;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="confirm">
+            <label for="owner-transfer-code" style="display:block;margin-bottom:6px;font-size:13px;">Код из письма</label>
+            <input id="owner-transfer-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="8 цифр" autocomplete="one-time-code" required>
+            <button type="submit" class="btn-success">Подтвердить передачу</button>
+        </form>
+    </section>
+    {% endif %}
 {% endif %}
 
 <h3 style="margin-bottom:10px; text-align: center;">Команда</h3>
