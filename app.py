@@ -28,7 +28,7 @@ from flask_limiter.util import get_remote_address
 # Константы и Конфигурация
 # ============================================================
 KRASNOYARSK_TZ = ZoneInfo("Asia/Krasnoyarsk")
-SYSTEM_USER_ID = -1  # Системный аккаунт не занимает положительные ID пользователей
+SYSTEM_USER_ID = 0  # Нулевой ID зарезервирован только для системного аккаунта
 
 def now_krasnoyarsk():
     return datetime.now(KRASNOYARSK_TZ).replace(tzinfo=None)
@@ -262,7 +262,7 @@ with app.app_context():
         Master.query.filter(Master.category_id.is_(None)).update({Master.category_id: first_master_category.id}, synchronize_session=False)
         db.session.commit()
 
-    # Перенос системного аккаунта с прежнего ID на отрицательный служебный ID.
+    # Перенос системного аккаунта с прежнего ID на зарезервированный нулевой ID.
     # Ссылки на него сохраняются, обычные пользовательские ID не меняются.
     system_user = User.query.filter_by(role="system").order_by(User.id.asc()).first()
     if not system_user:
