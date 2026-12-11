@@ -277,7 +277,7 @@ STAFF_ROLES = {"owner", "co_owner", "admin", "moderator"}
 PASSWORD_RE = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9]{12,64}$")
 
 
-EMAIL_RE = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 OTP_PURPOSE_EMAIL = "email_verify"
 OTP_PURPOSE_YANDEX = "yandex_link"
 
@@ -336,7 +336,7 @@ def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, yandex_id=None, force=Fals
     record.yandex_id = yandex_id
     db.session.commit()
     subject = "Код подтверждения Amina-bot"
-    body = (f"Ваш код: {code}\\n\\nКод действует 10 минут.\\n"
+    body = (f"Ваш код: {code}\n\nКод действует 10 минут.\n"
             "Не сообщайте его другим людям. Если вы не запрашивали код, просто проигнорируйте письмо.")
     try:
         send_security_email(user.email, subject, body)
@@ -384,7 +384,7 @@ def yandex_request(url, data=None, token=None):
         return json.loads(response.read().decode("utf-8"))
 
 def unique_yandex_username(yandex_id):
-    suffix = re.sub(r"\\D", "", str(yandex_id))[-8:] or secrets.token_hex(4)
+    suffix = re.sub(r"\D", "", str(yandex_id))[-8:] or secrets.token_hex(4)
     candidate = "Яндекс" + suffix
     while User.query.filter_by(username=candidate).first():
         candidate = "Яндекс" + secrets.token_hex(4)
