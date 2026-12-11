@@ -574,13 +574,46 @@ def verify_email():
             flash(message, "error")
     return render_template("verify_code.html", email=user.email, purpose="email")
 
+@app.route("/account/email", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def add_account_email():
+    user = get_current_user()
+    if not user:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        email = normalize_email(request.form.get("email"))
+        if not EMAIL_RE.fullmatch(email) or len(email) > 254:
+            flash("Укажи корректный адрес электронной почты.", "error")
+        elif User.query.filter(User.email == email, User.id != user.id).first():
+            flash("Этот адрес уже используется другим аккаунтом.", "error")
+        elif not email_configured():
+            flash("Отправка писем ещё не настроена владельцем сайта.", "error")
+        else:
+            old_email, old_verified = user.email, user.email_verified
+            user.email, user.email_verified = email, False
+            db.session.commit()
+            try:
+                issue_email_code(user, force=True)
+                session["pending_email_user_id"] = user.id
+                flash("Отправили код на новую почту. Подтвердите её.", "success")
+                return redirect(url_for("verify_email"))
+            except Exception:
+                user.email, user.email_verified = old_email, old_verified
+                db.session.commit()
+                flash("Не удалось отправить письмо. Проверьте настройки почты или попробуйте позже.", "error")
+    return render_template("add_email.html", email=user.email or "")
+
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
     if request.method == "POST":
         email = normalize_email(request.form.get("email"))
+        legacy_username = request.form.get("email", "").strip()
         password = request.form.get("password", "")
         user = User.query.filter(db.func.lower(User.email) == email).first()
+        if not user and legacy_username:
+            # Временная совместимость для старых аккаунтов без email.
+            user = User.query.filter_by(username=legacy_username, email=None).first()
         if user and user.check_password(password):
             if user.is_banned:
                 flash("Ваш аккаунт заблокирован администрацией.", "error")
@@ -588,7 +621,9 @@ def login():
             if user.role == "system":
                 flash("Вход в системный аккаунт запрещен.", "error")
                 return render_template("login.html")
-            if not user.email_verified:
+            if not user.email:
+                flash("Для старого аккаунта добавьте и подтвердите почту в профиле.", "error")
+            elif not user.email_verified:
                 session["pending_email_user_id"] = user.id
                 flash("Сначала подтвердите адрес электронной почты.", "error")
                 return redirect(url_for("verify_email"))
