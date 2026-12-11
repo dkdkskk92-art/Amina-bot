@@ -28,6 +28,7 @@ from flask_limiter.util import get_remote_address
 # Константы и Конфигурация
 # ============================================================
 KRASNOYARSK_TZ = ZoneInfo("Asia/Krasnoyarsk")
+SYSTEM_USER_ID = -1  # Системный аккаунт не занимает положительные ID пользователей
 
 def now_krasnoyarsk():
     return datetime.now(KRASNOYARSK_TZ).replace(tzinfo=None)
@@ -261,13 +262,61 @@ with app.app_context():
         Master.query.filter(Master.category_id.is_(None)).update({Master.category_id: first_master_category.id}, synchronize_session=False)
         db.session.commit()
 
-    system_user = db.session.get(User, 777)
+    # Перенос системного аккаунта с ID SYSTEM_USER_ID на отрицательный служебный ID.
+    # Ссылки на него сохраняются, обычные пользовательские ID не меняются.
+    system_user = User.query.filter_by(role="system").order_by(User.id.asc()).first()
     if not system_user:
-        sys = User(id=777, username="Система", lastname="Уведомления", role="system")
+        system_user = db.session.get(User, 777)
+        if system_user:
+            system_user.role = "system"
+    if system_user and system_user.id != SYSTEM_USER_ID:
+        legacy_system_id = system_user.id
+        target_system = db.session.get(User, SYSTEM_USER_ID)
+        if target_system and target_system.role != "system":
+            raise RuntimeError("Служебный ID занят обычным пользователем; миграция системы остановлена.")
+        if not target_system:
+            system_user.username = f"__system_legacy_{legacy_system_id}"
+            db.session.flush()
+            target_system = User(id=SYSTEM_USER_ID, username="Система", lastname="Уведомления", role="system")
+            target_system.set_password(secrets.token_urlsafe(48))
+            db.session.add(target_system)
+            db.session.flush()
+        # Все внешние ключи переводятся на новую запись до удаления старой.
+        for table_name, column_name in (
+            ("email_codes", "user_id"),
+            ("messages", "user_id"),
+            ("dialogs", "user1_id"),
+            ("dialogs", "user2_id"),
+            ("private_messages", "sender_id"),
+            ("action_logs", "user_id"),
+            ("help_messages", "user_id"),
+            ("help_messages", "admin_id"),
+        ):
+            db.session.execute(text(
+                f"UPDATE {table_name} SET {column_name} = :new_id WHERE {column_name} = :old_id"
+            ), {"new_id": SYSTEM_USER_ID, "old_id": legacy_system_id})
+        db.session.delete(system_user)
+        db.session.commit()
+        db.session.expire_all()
+        app.logger.info("Системный аккаунт перенесён с ID %s на служебный ID %s", legacy_system_id, SYSTEM_USER_ID)
+    elif not system_user:
+        sys = User(id=SYSTEM_USER_ID, username="Система", lastname="Уведомления", role="system")
         sys.set_password(secrets.token_urlsafe(48))
         db.session.add(sys)
         db.session.commit()
-        print("[DB] Создан аккаунт Системы (ID 777)", flush=True)
+        app.logger.info("Создан отдельный системный аккаунт с непользовательским ID.")
+
+    # В PostgreSQL после старого явного ID SYSTEM_USER_ID сбрасываем sequence на максимум
+    # среди обычных положительных ID, чтобы следующая регистрация получила следующий номер.
+    if db.engine.dialect.name == "postgresql":
+        db.session.execute(text("""
+            SELECT setval(
+                pg_get_serial_sequence('users', 'id'),
+                COALESCE((SELECT MAX(id) FROM users WHERE id > 0), 1),
+                EXISTS(SELECT 1 FROM users WHERE id > 0)
+            )
+        """))
+        db.session.commit()
 
 # ============================================================
 # Хелперы
@@ -461,9 +510,9 @@ def get_current_user():
 
 def can_manage(actor, target, action):
     if not actor or not target or actor.id == target.id: return False
-    if actor.id == 1: return True 
+    if actor.role == "owner": return target.role != "system" 
     if actor.role == "co_owner":
-        if target.id == 1 or target.role in ["owner", "co_owner", "system"]: return False
+        if target.role in ["owner", "co_owner", "system"]: return False
         return True
     if actor.role == "admin":
         if target.role in ["owner", "co_owner", "admin", "system"]: return False
@@ -903,9 +952,9 @@ def user_profile(user_id):
     perms = {
         "mute": can_manage(actor, target, "mute"),
         "ban": can_manage(actor, target, "ban"),
-        "admin": actor.id == 1 and target.id != 1,
-        "moderator": (actor.id == 1 or actor.role in ["co_owner", "admin"]) and target.role in ["user", "moderator"],
-        "co_owner": actor.id == 1 and target.id != 1
+        "admin": actor.role == "owner" and target.role not in ["owner", "system"],
+        "moderator": (actor.role in ["owner", "co_owner", "admin"]) and target.role in ["user", "moderator"],
+        "co_owner": actor.role == "owner" and target.role not in ["owner", "system"]
     }
     avatar_exists = os.path.isfile(os.path.join(AVATAR_FOLDER, f"{target.id}.webp"))
     return render_template("user_profile.html", target=target, perms=perms, now=now_krasnoyarsk(), avatar_exists=avatar_exists)
@@ -939,11 +988,11 @@ def user_action(user_id):
         target.role = "admin" if action == "set_admin" else "user"
         log_action(f"Выдал админку {target.username}" if action == "set_admin" else f"Снял админку с {target.username}")
         flash("Права администратора изменены.", "success")
-    elif action == "set_co_owner" and actor.id == 1 and target.id != 1:
+    elif action == "set_co_owner" and actor.role == "owner" and target.role not in ["owner", "system"]:
         target.role = "co_owner"
         log_action(f"Выдал со-владельца {target.username}")
         flash("Права со-владельца выданы.", "success")
-    elif action == "unset_co_owner" and actor.id == 1 and target.role == "co_owner":
+    elif action == "unset_co_owner" and actor.role == "owner" and target.role == "co_owner":
         target.role = "user"
         log_action(f"Снял со-владельца с {target.username}")
         flash("Права со-владельца сняты.", "success")
@@ -961,8 +1010,8 @@ def support():
     
     # Ищем диалог с системой для карточки уведомлений
     sys_dialog = Dialog.query.filter(or_(
-        and_(Dialog.user1_id == user.id, Dialog.user2_id == 777),
-        and_(Dialog.user1_id == 777, Dialog.user2_id == user.id)
+        and_(Dialog.user1_id == user.id, Dialog.user2_id == SYSTEM_USER_ID),
+        and_(Dialog.user1_id == SYSTEM_USER_ID, Dialog.user2_id == user.id)
     )).first()
     
     return render_template("support.html", sys_dialog=sys_dialog)
@@ -1009,7 +1058,7 @@ def application_action(msg_id):
     
     action = (request.get_json(silent=True) or {}).get("action")
     applicant = db.session.get(User, app_msg.user_id)
-    sys_user = db.session.get(User, 777)
+    sys_user = db.session.get(User, SYSTEM_USER_ID)
     
     if action == "approve":
         app_msg.status = "approved"
@@ -1042,7 +1091,7 @@ def application_action(msg_id):
 def masters():
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    return render_template("masters.html", is_master_admin=(user.id == 1))
+    return render_template("masters.html", is_master_admin=(user.role == "owner"))
 
 @app.route("/help_chat")
 def help_chat():
@@ -1196,10 +1245,10 @@ def logs():
 def chat_sibiria():
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    sys_user = db.session.get(User, 777)
+    sys_user = db.session.get(User, SYSTEM_USER_ID)
     sys_dialog = Dialog.query.filter(or_(
-        and_(Dialog.user1_id == user.id, Dialog.user2_id == 777),
-        and_(Dialog.user1_id == 777, Dialog.user2_id == user.id)
+        and_(Dialog.user1_id == user.id, Dialog.user2_id == SYSTEM_USER_ID),
+        and_(Dialog.user1_id == SYSTEM_USER_ID, Dialog.user2_id == user.id)
     )).first()
     return render_template("media_list.html", sys_dialog=sys_dialog)
 
@@ -1335,7 +1384,7 @@ def chat_dialog_messages(dialog_id):
             "id": m.id, "sender_id": m.sender_id, "text": m.text, "time": m.created_at.strftime("%H:%M"),
             "is_mine": m.sender_id == user.id, "is_edited": m.is_edited, "is_pinned": m.is_pinned,
             "reply_user": reply_user, "reply_text": reply_text, 
-            "can_pin": user.role in ["owner", "co_owner", "admin", "moderator"] and m.sender_id != 777, 
+            "can_pin": user.role in ["owner", "co_owner", "admin", "moderator"] and m.sender_id != SYSTEM_USER_ID, 
             "can_edit": m.sender_id == user.id
         })
     return jsonify(result)
@@ -1348,7 +1397,7 @@ def chat_dialog_send(dialog_id):
     if not d: return jsonify({"error": "denied"}), 403
 
     other_id = d.user2_id if d.user1_id == user.id else d.user1_id
-    if other_id == 777:
+    if other_id == SYSTEM_USER_ID:
         return jsonify({"error": "system_protected"}), 403
 
     payload = request.get_json(silent=True) or {}
@@ -1389,7 +1438,7 @@ def chat_dialog_delete(dialog_id, msg_id):
     d = get_user_dialog(dialog_id, user)
     if not d: return jsonify({"error": "denied"}), 403
     msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
-    if user and msg and (msg.sender_id == user.id or user.role in ["owner", "co_owner", "admin", "moderator"]) and msg.sender_id != 777:
+    if user and msg and (msg.sender_id == user.id or user.role in ["owner", "co_owner", "admin", "moderator"]) and msg.sender_id != SYSTEM_USER_ID:
         db.session.delete(msg)
         db.session.commit()
         return jsonify({"ok": True})
@@ -1401,7 +1450,7 @@ def chat_dialog_pin(dialog_id, msg_id):
     d = get_user_dialog(dialog_id, user)
     if not d: return jsonify({"error": "denied"}), 403
     msg = PrivateMessage.query.filter_by(id=msg_id, dialog_id=d.id).first()
-    if user and msg and user.role in ["owner", "co_owner", "admin", "moderator"] and msg.sender_id != 777:
+    if user and msg and user.role in ["owner", "co_owner", "admin", "moderator"] and msg.sender_id != SYSTEM_USER_ID:
         msg.is_pinned = not msg.is_pinned
         db.session.commit()
         return jsonify({"ok": True, "pinned": msg.is_pinned})
@@ -1420,7 +1469,7 @@ def api_unread():
 def health():
     return {"status": "ok"}, 200
 
-# Каталог мастеров. Изменять данные и загружать изображения может только ID 1.
+# Каталог мастеров. Изменять данные и загружать изображения может только владелец.
 def master_json(item):
     return {"id":item.id,"full_name":item.full_name,"description":item.description or "",
             "link":item.link or "","phone":item.phone or "","avatar":item.avatar or "",
@@ -1429,7 +1478,7 @@ def master_json(item):
 def require_master_admin():
     actor=get_current_user()
     if not actor:return None,(jsonify({"error":"Требуется авторизация"}),401)
-    if actor.id!=1:return None,(jsonify({"error":"Управление доступно только ID 1"}),403)
+    if actor.role!="owner":return None,(jsonify({"error":"Управление доступно только владельцу"}),403)
     return actor,None
 
 def valid_master_link(value):
