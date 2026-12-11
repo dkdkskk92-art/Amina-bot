@@ -659,6 +659,13 @@ def password_reset_confirm():
         session.pop("pending_password_reset_user_id", None)
         return redirect(url_for("password_reset"))
     if request.method == "POST":
+        if request.form.get("action") == "resend":
+            try:
+                ok, message = issue_email_code(user, "password_reset")
+                flash(message, "success" if ok else "error")
+            except Exception:
+                flash("Не удалось отправить новый код.", "error")
+            return render_template("verify_code.html", email=user.email, purpose="reset")
         password = request.form.get("password", "")
         password2 = request.form.get("password2", "")
         if len(password) < 12 or not PASSWORD_RE.fullmatch(password):
