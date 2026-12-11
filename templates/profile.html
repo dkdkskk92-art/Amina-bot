@@ -129,6 +129,7 @@
             <span class="my-profile-label">Яндекс ID</span>
             <span class="my-profile-value">{{ 'Привязан' if user.yandex_id else 'Не привязан' }}</span>
         </div>
+        {% if not user.email_verified %}<a href="{{ url_for('add_account_email') }}" class="my-profile-save" style="display:block;text-align:center;text-decoration:none">ДОБАВИТЬ И ПОДТВЕРДИТЬ ПОЧТУ</a>{% endif %}
         {% if user.email_verified and not user.yandex_id %}
         <a href="{{ url_for('yandex_login') }}" data-no-ajax class="my-profile-save" style="display:block;text-align:center;text-decoration:none">ПРИВЯЗАТЬ ЯНДЕКС ID</a>
         {% endif %}
