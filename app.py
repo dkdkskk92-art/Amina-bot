@@ -745,6 +745,7 @@ def yandex_callback():
             flash("Не удалось отправить код для подтверждения привязки.", "error")
             return redirect(url_for("profile"))
         session["pending_yandex_link_user_id"] = current.id
+        session["pending_yandex_link_id"] = yandex_id
         flash(message + " Введите его, чтобы завершить привязку Яндекс ID.", "success")
         return redirect(url_for("verify_yandex_link"))
 
@@ -785,17 +786,17 @@ def verify_yandex_link():
         if request.form.get("action") == "resend":
             try:
                 ok, message = issue_email_code(user, OTP_PURPOSE_YANDEX,
-                    yandex_id=(EmailCode.query.filter_by(user_id=user.id, purpose=OTP_PURPOSE_YANDEX).first() or EmailCode()).yandex_id)
+                    yandex_id=session.get("pending_yandex_link_id"))
                 flash(message, "success" if ok else "error")
             except Exception:
                 flash("Не удалось отправить новый код.", "error")
         else:
-            record = EmailCode.query.filter_by(user_id=user.id, purpose=OTP_PURPOSE_YANDEX).first()
             ok, message = verify_email_code(user, OTP_PURPOSE_YANDEX, request.form.get("code", ""))
-            if ok and record and record.yandex_id:
-                user.yandex_id = record.yandex_id
+            if ok and session.get("pending_yandex_link_id"):
+                user.yandex_id = session["pending_yandex_link_id"]
                 db.session.commit()
                 session.pop("pending_yandex_link_user_id", None)
+                session.pop("pending_yandex_link_id", None)
                 flash("Яндекс ID успешно привязан к вашему аккаунту.", "success")
                 return redirect(url_for("profile"))
             flash(message, "error")
