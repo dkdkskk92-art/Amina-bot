@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Добавить почту{% endblock %}
+{% block content %}
+<h1>Почта аккаунта</h1>
+<p style="text-align:center;margin:0 0 20px;color:#555">Добавьте электронную почту и подтвердите её восьмизначным кодом. После этого сможете входить по почте и привязать Яндекс ID.</p>
+<form method="post">
+<input type="email" name="email" value="{{ email }}" placeholder="Электронная почта" autocomplete="email" required>
+<button type="submit">Отправить код</button>
+</form>
+<p style="text-align:center;margin-top:16px"><a href="{{ url_for('profile') }}">Вернуться в профиль</a></p>
+{% endblock %}
