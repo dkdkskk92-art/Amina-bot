@@ -421,6 +421,14 @@ def verify_email_code(user, purpose, code):
     db.session.commit()
     return True, "Код подтверждён."
 
+def otp_resend_seconds(user, purpose):
+    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
+    if not record:
+        return 0
+    remaining = 60 - int((now_krasnoyarsk() - record.sent_at).total_seconds())
+    return max(0, remaining)
+
+
 def yandex_configured():
     return bool(os.environ.get("YANDEX_CLIENT_ID") and os.environ.get("YANDEX_CLIENT_SECRET"))
 
@@ -622,10 +630,14 @@ def verify_email():
                 db.session.commit()
                 session.clear()
                 session["user_id"] = user.id
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return jsonify({"ok": True, "message": "Почта подтверждена.", "redirect": url_for("profile")})
                 flash("Почта подтверждена. Добро пожаловать!", "success")
                 return redirect(url_for("profile"))
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "message": message}), 400
             flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="email")
+    return render_template("verify_code.html", email=user.email, purpose="email", resend_seconds=otp_resend_seconds(user, OTP_PURPOSE_EMAIL))
 
 @app.route("/account/email", methods=["GET", "POST"])
 @limiter.limit("5 per hour", methods=["POST"])
@@ -718,23 +730,33 @@ def password_reset_confirm():
                 flash(message, "success" if ok else "error")
             except Exception:
                 flash("Не удалось отправить новый код.", "error")
-            return render_template("verify_code.html", email=user.email, purpose="reset")
+            return render_template("verify_code.html", email=user.email, purpose="reset", resend_seconds=otp_resend_seconds(user, "password_reset"))
         password = request.form.get("password", "")
         password2 = request.form.get("password2", "")
         if len(password) < 12 or not PASSWORD_RE.fullmatch(password):
-            flash("Пароль должен содержать 12–64 символа: только буквы и цифры.", "error")
+            message = "Пароль должен содержать 12–64 символа: только буквы и цифры."
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "message": message}), 400
+            flash(message, "error")
         elif password != password2:
-            flash("Пароли не совпадают.", "error")
+            message = "Пароли не совпадают."
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "message": message}), 400
+            flash(message, "error")
         else:
             ok, message = verify_email_code(user, "password_reset", request.form.get("code", ""))
             if ok:
                 user.set_password(password)
                 db.session.commit()
                 session.clear()
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return jsonify({"ok": True, "message": "Пароль изменён.", "redirect": url_for("login")})
                 flash("Пароль изменён. Теперь войдите с новым паролем.", "success")
                 return redirect(url_for("login"))
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "message": message}), 400
             flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="reset")
+    return render_template("verify_code.html", email=user.email, purpose="reset", resend_seconds=otp_resend_seconds(user, "password_reset"))
 
 @app.route("/auth/yandex")
 @limiter.limit("10 per minute")
@@ -850,10 +872,14 @@ def verify_yandex_link():
                 db.session.commit()
                 session.pop("pending_yandex_link_user_id", None)
                 session.pop("pending_yandex_link_id", None)
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return jsonify({"ok": True, "message": "Яндекс ID привязан.", "redirect": url_for("profile")})
                 flash("Яндекс ID успешно привязан к вашему аккаунту.", "success")
                 return redirect(url_for("profile"))
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "message": message}), 400
             flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="yandex")
+    return render_template("verify_code.html", email=user.email, purpose="yandex", resend_seconds=otp_resend_seconds(user, OTP_PURPOSE_YANDEX))
 
 @app.route("/logout")
 def logout():
