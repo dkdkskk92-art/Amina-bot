@@ -7,8 +7,6 @@ import hashlib
 import json
 import smtplib
 import sqlite3
-import urllib.parse
-import urllib.request
 from email.message import EmailMessage
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -104,7 +102,6 @@ class User(db.Model):
     mute_until = db.Column(db.DateTime, nullable=True)
     email = db.Column(db.String(254), unique=True, nullable=True, index=True)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
-    yandex_id = db.Column(db.String(128), unique=True, nullable=True, index=True)
 
     def set_password(self, password: str):
         self.password_hash = generate_password_hash(password)
@@ -358,7 +355,6 @@ PASSWORD_RE = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9]{12,64}$")
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 OTP_PURPOSE_EMAIL = "email_verify"
-OTP_PURPOSE_YANDEX = "yandex_link"
 
 def normalize_email(value):
     return (value or "").strip().lower()
@@ -399,7 +395,7 @@ def otp_digest(code, user_id, purpose):
         secret = secret.encode("utf-8")
     return hmac.new(secret, f"{user_id}:{purpose}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
 
-def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, yandex_id=None, force=False):
+def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, context_id=None, force=False):
     now = now_krasnoyarsk()
     record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
     if record and not force and now - record.sent_at < timedelta(seconds=60):
@@ -412,7 +408,7 @@ def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, yandex_id=None, force=Fals
     record.expires_at = now + timedelta(minutes=10)
     record.sent_at = now
     record.attempts = 0
-    record.yandex_id = yandex_id
+    record.yandex_id = context_id
     db.session.commit()
     subject = "Код подтверждения Amina-bot"
     body = (f"Ваш код: {code}\n\nКод действует 10 минут.\n"
@@ -458,28 +454,6 @@ def otp_resend_seconds(user, purpose):
     remaining = 60 - int((now_krasnoyarsk() - record.sent_at).total_seconds())
     return max(0, remaining)
 
-
-def yandex_configured():
-    return bool(os.environ.get("YANDEX_CLIENT_ID") and os.environ.get("YANDEX_CLIENT_SECRET"))
-
-def yandex_redirect_uri():
-    return os.environ.get("YANDEX_REDIRECT_URI") or url_for("yandex_callback", _external=True, _scheme="https")
-
-def yandex_request(url, data=None, token=None):
-    headers = {"Accept": "application/json", "User-Agent": "Amina-bot"}
-    if token:
-        headers["Authorization"] = "OAuth " + token
-    payload = urllib.parse.urlencode(data).encode("utf-8") if data else None
-    req = urllib.request.Request(url, data=payload, headers=headers, method="POST" if payload else "GET")
-    with urllib.request.urlopen(req, timeout=15) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-def unique_yandex_username(yandex_id):
-    suffix = re.sub(r"\D", "", str(yandex_id))[-8:] or secrets.token_hex(4)
-    candidate = "Яндекс" + suffix
-    while User.query.filter_by(username=candidate).first():
-        candidate = "Яндекс" + secrets.token_hex(4)
-    return candidate
 
 def validate_registration(username, password, password2):
     errors = []
@@ -787,129 +761,6 @@ def password_reset_confirm():
                 return jsonify({"ok": False, "message": message}), 400
             flash(message, "error")
     return render_template("verify_code.html", email=user.email, purpose="reset", resend_seconds=otp_resend_seconds(user, "password_reset"))
-
-@app.route("/auth/yandex")
-@limiter.limit("10 per minute")
-def yandex_login():
-    if not yandex_configured():
-        flash("Вход через Яндекс ID пока не настроен владельцем сайта.", "error")
-        return redirect(url_for("login"))
-    state = secrets.token_urlsafe(32)
-    session["yandex_oauth_state"] = state
-    session["yandex_link_user_id"] = session.get("user_id")
-    params = urllib.parse.urlencode({
-        "response_type": "code",
-        "client_id": os.environ["YANDEX_CLIENT_ID"],
-        "redirect_uri": yandex_redirect_uri(),
-        "state": state,
-        "scope": "login:info login:email"
-    })
-    return redirect("https://oauth.yandex.ru/authorize?" + params)
-
-@app.route("/auth/yandex/callback")
-@limiter.limit("10 per minute")
-def yandex_callback():
-    expected_state = session.pop("yandex_oauth_state", None)
-    returned_state = request.args.get("state")
-    code = request.args.get("code")
-    if not expected_state or not returned_state or not hmac.compare_digest(expected_state, returned_state) or not code:
-        flash("Не удалось подтвердить авторизацию Яндекса. Попробуйте снова.", "error")
-        return redirect(url_for("login"))
-    try:
-        token_data = yandex_request("https://oauth.yandex.ru/token", {
-            "grant_type": "authorization_code", "code": code,
-            "client_id": os.environ["YANDEX_CLIENT_ID"],
-            "client_secret": os.environ["YANDEX_CLIENT_SECRET"],
-            "redirect_uri": yandex_redirect_uri()
-        })
-        token = token_data.get("access_token")
-        if not token:
-            raise RuntimeError("Yandex did not return access token")
-        profile = yandex_request("https://login.yandex.ru/info?format=json", token=token)
-        yandex_id = str(profile.get("id") or "")
-        if not yandex_id:
-            raise RuntimeError("Yandex profile has no ID")
-    except Exception:
-        app.logger.exception("Yandex OAuth failed")
-        flash("Яндекс не подтвердил вход. Попробуйте ещё раз.", "error")
-        return redirect(url_for("login"))
-
-    link_user_id = session.pop("yandex_link_user_id", None)
-    if link_user_id:
-        current = db.session.get(User, link_user_id)
-        if not current or session.get("user_id") != current.id or not current.email_verified:
-            flash("Для привязки сначала войдите в подтверждённый аккаунт по почте.", "error")
-            return redirect(url_for("login"))
-        existing = User.query.filter_by(yandex_id=yandex_id).first()
-        if existing and existing.id != current.id:
-            flash("Этот Яндекс ID уже привязан к другому аккаунту.", "error")
-            return redirect(url_for("profile"))
-        try:
-            ok, message = issue_email_code(current, OTP_PURPOSE_YANDEX, yandex_id=yandex_id)
-        except Exception:
-            flash("Не удалось отправить код для подтверждения привязки.", "error")
-            return redirect(url_for("profile"))
-        session["pending_yandex_link_user_id"] = current.id
-        session["pending_yandex_link_id"] = yandex_id
-        flash(message + " Введите его, чтобы завершить привязку Яндекс ID.", "success")
-        return redirect(url_for("verify_yandex_link"))
-
-    user = User.query.filter_by(yandex_id=yandex_id).first()
-    if not user:
-        yandex_email = normalize_email(profile.get("default_email") or "")
-        if yandex_email and not EMAIL_RE.fullmatch(yandex_email):
-            yandex_email = ""
-        if yandex_email:
-            user = User.query.filter_by(email=yandex_email).first()
-            if user:
-                flash("Этот адрес уже используется. Войдите по почте и привяжите Яндекс ID из своего аккаунта.", "error")
-                return redirect(url_for("login"))
-        username = unique_yandex_username(yandex_id)
-        display_name = (profile.get("display_name") or "").strip()
-        parts = display_name.split(" ", 1)
-        user = User(username=username, lastname=(parts[1][:32] if len(parts) > 1 else None),
-                    email=yandex_email or None, email_verified=bool(yandex_email), yandex_id=yandex_id, role="user")
-        user.set_password(secrets.token_urlsafe(48))
-        db.session.add(user)
-        db.session.commit()
-    if user.is_banned:
-        flash("Ваш аккаунт заблокирован администрацией.", "error")
-        return redirect(url_for("login"))
-    session.clear()
-    session["user_id"] = user.id
-    return redirect(url_for("profile"))
-
-@app.route("/auth/yandex/link/verify", methods=["GET", "POST"])
-@limiter.limit("10 per minute", methods=["POST"])
-def verify_yandex_link():
-    user_id = session.get("pending_yandex_link_user_id")
-    user = db.session.get(User, user_id) if user_id else None
-    if not user or session.get("user_id") != user.id:
-        session.pop("pending_yandex_link_user_id", None)
-        return redirect(url_for("login"))
-    if request.method == "POST":
-        if request.form.get("action") == "resend":
-            try:
-                ok, message = issue_email_code(user, OTP_PURPOSE_YANDEX,
-                    yandex_id=session.get("pending_yandex_link_id"))
-                flash(message, "success" if ok else "error")
-            except Exception:
-                flash("Не удалось отправить новый код.", "error")
-        else:
-            ok, message = verify_email_code(user, OTP_PURPOSE_YANDEX, request.form.get("code", ""))
-            if ok and session.get("pending_yandex_link_id"):
-                user.yandex_id = session["pending_yandex_link_id"]
-                db.session.commit()
-                session.pop("pending_yandex_link_user_id", None)
-                session.pop("pending_yandex_link_id", None)
-                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"ok": True, "message": "Яндекс ID привязан.", "redirect": url_for("profile")})
-                flash("Яндекс ID успешно привязан к вашему аккаунту.", "success")
-                return redirect(url_for("profile"))
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return jsonify({"ok": False, "message": message}), 400
-            flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="yandex", resend_seconds=otp_resend_seconds(user, OTP_PURPOSE_YANDEX))
 
 @app.route("/logout")
 def logout():
@@ -1316,7 +1167,7 @@ def owner_transfer():
             flash("Почтовый сервер не настроен. Передача прав пока недоступна.", "error")
             return redirect(url_for("administration"))
         try:
-            ok, message = issue_email_code(owner, purpose=purpose, yandex_id=str(target.id))
+            ok, message = issue_email_code(owner, purpose=purpose, context_id=str(target.id))
             flash(message, "success" if ok else "error")
         except Exception:
             flash("Не удалось отправить код подтверждения.", "error")
