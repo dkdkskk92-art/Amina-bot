@@ -12,7 +12,7 @@ import urllib.request
 from email.message import EmailMessage
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import or_, and_, text
+from sqlalchemy import or_, and_, text, inspect as sa_inspect
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
@@ -291,7 +291,7 @@ with app.app_context():
             db.session.flush()
 
         if target_system:
-            inspector = db.inspect(db.engine)
+            inspector = sa_inspect(db.engine)
             preparer = db.engine.dialect.identifier_preparer
             user_references = []
             for table_name in inspector.get_table_names():
