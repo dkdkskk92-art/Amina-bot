@@ -7,6 +7,8 @@
 .otp-stage{height:170px;position:relative;display:grid;place-items:center;margin:20px auto 6px;max-width:360px}.otp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:100%;position:relative}
 .otp-cell{height:56px;min-width:0;border:1px solid rgba(174,148,53,.58);border-radius:15px;background:rgba(255,255,255,.42);box-shadow:inset 0 1px rgba(255,255,255,.65),0 6px 18px rgba(30,40,50,.08);display:grid;place-items:center;font:700 23px var(--font-ui);color:#17191d;will-change:transform,opacity}
 .otp-cell input{width:100%;height:100%;margin:0;padding:0;border:0;outline:0;background:transparent;text-align:center;color:inherit;font:inherit;box-shadow:none}
+@keyframes otpDigitIn{0%{opacity:0;transform:translateY(9px) scale(.72);filter:blur(4px)}70%{opacity:1;transform:translateY(-2px) scale(1.08);filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.otp-cell.otp-digit-in{animation:otpDigitIn .32s cubic-bezier(.2,.8,.2,1) both}
 .otp-grid.animating .otp-cell{position:relative;z-index:2}.otp-grid.random .otp-cell{border-color:rgba(203,125,72,.9);box-shadow:0 0 16px rgba(203,125,72,.2)}.otp-grid.circle .otp-cell{border-color:rgba(174,148,53,.9);box-shadow:0 0 18px rgba(174,148,53,.2)}
 .otp-check{position:absolute;width:66px;height:66px;display:grid;place-items:center;border:2px solid #22bd7a;border-radius:20px;background:rgba(220,255,239,.75);color:#159b64;font-size:38px;font-weight:700;opacity:0;transform:scale(.25) rotate(-20deg);transition:opacity .28s,transform .45s cubic-bezier(.2,.8,.2,1);z-index:5;box-shadow:0 0 0 5px rgba(34,189,122,.1),0 0 32px rgba(34,189,122,.28)}.otp-check.show{opacity:1;transform:scale(1) rotate(0)}
 .otp-status{min-height:22px;margin:5px 0 12px;color:rgba(25,29,35,.65);font-size:13px}.otp-status.good{color:#159b64}.otp-submit{width:min(100%,290px);padding:14px 18px;border:1px solid rgba(255,255,255,.75);border-radius:18px;background:linear-gradient(135deg,#d9c95f,#b69c35);color:#211d0c;font-weight:700}
@@ -17,7 +19,7 @@
 <div class="otp-lock" aria-hidden="true">⌑</div>
 {% if purpose == 'yandex' %}<h1 id="otpHeading">Привязка <span>Яндекс ID</span></h1><p class="otp-sub" id="otpSubtitle">Введите код, отправленный на {{ email }} для подтверждения привязки.</p>
 {% else %}<h1 id="otpHeading">Подтверждение <span>почты</span></h1><p class="otp-sub" id="otpSubtitle">Введите 8-значный код, отправленный на {{ email }}.</p>{% endif %}
-<form method="post" id="otpForm"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="code" id="fullOtpCode"><div class="otp-stage"><div class="otp-grid" id="otpGrid" aria-label="8-значный код">{% for n in range(8) %}<label class="otp-cell"><input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="{{ 'one-time-code' if loop.first else 'off' }}" aria-label="Цифра {{ loop.index }}" {% if loop.first %}autofocus{% endif %}></label>{% endfor %}</div><div class="otp-check" id="otpCheck" aria-label="Успешно">✓</div></div>{% if purpose == 'reset' %}<input type="password" name="password" placeholder="Новый пароль (мин. 12 символов)" autocomplete="new-password" required><input type="password" name="password2" placeholder="Повторите новый пароль" autocomplete="new-password" required>{% endif %}<p class="otp-status" id="otpStatus" aria-live="polite"></p><button class="otp-submit" id="otpSubmit" type="submit">Подтвердить и продолжить →</button></form>
+<form method="post" id="otpForm"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="code" id="fullOtpCode"><div class="otp-stage"><div class="otp-grid" id="otpGrid" aria-label="8-значный код">{% for n in range(8) %}<label class="otp-cell"><input type="text" inputmode="numeric" pattern="[0-9]" maxlength="8" autocomplete="{{ 'one-time-code' if loop.first else 'off' }}" aria-label="Цифра {{ loop.index }}" {% if loop.first %}autofocus{% endif %}></label>{% endfor %}</div><div class="otp-check" id="otpCheck" aria-label="Успешно">✓</div></div>{% if purpose == 'reset' %}<input type="password" name="password" placeholder="Новый пароль (мин. 12 символов)" autocomplete="new-password" required><input type="password" name="password2" placeholder="Повторите новый пароль" autocomplete="new-password" required>{% endif %}<p class="otp-status" id="otpStatus" aria-live="polite"></p><button class="otp-submit" id="otpSubmit" type="submit">Подтвердить и продолжить →</button></form>
 <form method="post" class="otp-resend"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="resend">Не получили код? <button type="submit" id="otpResend" {% if resend_seconds|default(0) > 0 %}disabled{% endif %}>Отправить повторно</button><span id="otpCountdown" aria-live="polite"></span></form>
 </section>
 <script>
@@ -35,15 +37,35 @@
  const subtitle=document.getElementById('otpSubtitle');
  const resendButton=document.getElementById('otpResend');
  const countdown=document.getElementById('otpCountdown');
+ function revealDigits(start,count){
+  inputs.forEach((cell,j)=>{
+   cell.parentElement.style.animation='none';
+   cell.parentElement.classList.remove('otp-digit-in');
+   if(j>=start&&j<start+count){
+    void cell.parentElement.offsetWidth;
+    cell.parentElement.style.animationDelay=((j-start)*75)+'ms';
+    cell.parentElement.classList.add('otp-digit-in');
+   }
+  });
+ }
+ function fillCode(value,start=0){
+  const digits=value.replace(/\D/g,'').slice(0,8-start);
+  digits.split('').forEach((digit,j)=>{if(inputs[start+j])inputs[start+j].value=digit;});
+  revealDigits(start,digits.length);
+  const next=inputs[Math.min(start+digits.length,7)];
+  if(next)next.focus();
+ }
  inputs.forEach((input,i)=>{
   input.addEventListener('input',()=>{
    const raw=input.value.replace(/\D/g,'');
    if(raw.length>1){
-    raw.slice(0,8).split('').forEach((digit,j)=>{if(inputs[j])inputs[j].value=digit;});
-    inputs[Math.min(raw.length,7)].focus();
+    fillCode(raw,0);
    }else{
     input.value=raw.slice(0,1);
-    if(input.value&&inputs[i+1])inputs[i+1].focus();
+    if(input.value){
+     revealDigits(i,1);
+     if(inputs[i+1])inputs[i+1].focus();
+    }
    }
   });
   input.addEventListener('keydown',e=>{
@@ -53,7 +75,7 @@
   });
   input.addEventListener('paste',e=>{
    const value=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,8);
-   if(value){e.preventDefault();value.split('').forEach((n,j)=>{if(inputs[j])inputs[j].value=n;});inputs[Math.min(value.length,7)].focus();}
+   if(value){e.preventDefault();fillCode(value,0);}
   });
  });
  let remaining=Math.max(0,Number('{{ resend_seconds|default(0) }}')||0);
