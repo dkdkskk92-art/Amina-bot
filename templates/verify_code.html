@@ -17,16 +17,139 @@
 <div class="otp-lock" aria-hidden="true">⌑</div>
 {% if purpose == 'yandex' %}<h1 id="otpHeading">Привязка <span>Яндекс ID</span></h1><p class="otp-sub" id="otpSubtitle">Введите код, отправленный на {{ email }} для подтверждения привязки.</p>
 {% else %}<h1 id="otpHeading">Подтверждение <span>почты</span></h1><p class="otp-sub" id="otpSubtitle">Введите 8-значный код, отправленный на {{ email }}.</p>{% endif %}
-<form method="post" id="otpForm"><input type="hidden" name="code" id="fullOtpCode"><div class="otp-stage"><div class="otp-grid" id="otpGrid" aria-label="8-значный код">{% for n in range(8) %}<label class="otp-cell"><input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="{{ 'one-time-code' if loop.first else 'off' }}" aria-label="Цифра {{ loop.index }}" {% if loop.first %}autofocus{% endif %}></label>{% endfor %}</div><div class="otp-check" id="otpCheck" aria-label="Успешно">✓</div></div>{% if purpose == 'reset' %}<input type="password" name="password" placeholder="Новый пароль (мин. 12 символов)" autocomplete="new-password" required><input type="password" name="password2" placeholder="Повторите новый пароль" autocomplete="new-password" required>{% endif %}<p class="otp-status" id="otpStatus" aria-live="polite"></p><button class="otp-submit" id="otpSubmit" type="submit">Подтвердить и продолжить →</button></form>
-<form method="post" class="otp-resend"><input type="hidden" name="action" value="resend">Не получили код? <button type="submit">Отправить повторно</button></form>
+<form method="post" id="otpForm"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="code" id="fullOtpCode"><div class="otp-stage"><div class="otp-grid" id="otpGrid" aria-label="8-значный код">{% for n in range(8) %}<label class="otp-cell"><input type="text" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="{{ 'one-time-code' if loop.first else 'off' }}" aria-label="Цифра {{ loop.index }}" {% if loop.first %}autofocus{% endif %}></label>{% endfor %}</div><div class="otp-check" id="otpCheck" aria-label="Успешно">✓</div></div>{% if purpose == 'reset' %}<input type="password" name="password" placeholder="Новый пароль (мин. 12 символов)" autocomplete="new-password" required><input type="password" name="password2" placeholder="Повторите новый пароль" autocomplete="new-password" required>{% endif %}<p class="otp-status" id="otpStatus" aria-live="polite"></p><button class="otp-submit" id="otpSubmit" type="submit">Подтвердить и продолжить →</button></form>
+<form method="post" class="otp-resend"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="resend">Не получили код? <button type="submit" id="otpResend" {% if resend_seconds|default(0) > 0 %}disabled{% endif %}>Отправить повторно</button><span id="otpCountdown" aria-live="polite"></span></form>
 </section>
 <script>
-(()=>{const form=document.getElementById('otpForm'),grid=document.getElementById('otpGrid'),inputs=[...grid.querySelectorAll('input')],hidden=document.getElementById('fullOtpCode'),mark=document.getElementById('otpCheck'),button=document.getElementById('otpSubmit'),status=document.getElementById('otpStatus'),heading=document.getElementById('otpHeading'),subtitle=document.getElementById('otpSubtitle');
-inputs.forEach((input,i)=>{input.addEventListener('input',()=>{const raw=input.value.replace(/\D/g,'');if(raw.length>1){raw.slice(0,8).split('').forEach((digit,j)=>inputs[j].value=digit);inputs[Math.min(raw.length,7)].focus();}else{input.value=raw.slice(0,1);if(input.value&&inputs[i+1])inputs[i+1].focus();}});input.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!input.value&&inputs[i-1])inputs[i-1].focus();if(e.key==='ArrowLeft'&&inputs[i-1])inputs[i-1].focus();if(e.key==='ArrowRight'&&inputs[i+1])inputs[i+1].focus();});input.addEventListener('paste',e=>{const value=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,8);if(value){e.preventDefault();value.split('').forEach((n,j)=>inputs[j].value=n);inputs[Math.min(value.length,7)].focus();}});});
-const sleep=ms=>new Promise(r=>setTimeout(r,ms)),tiles=()=>[...grid.querySelectorAll('.otp-cell')];function move(tile,x,y,rotate,duration=600){tile.style.transition='transform '+duration+'ms cubic-bezier(.2,.7,.2,1)';tile.style.transform='translate('+x+'px,'+y+'px) rotate('+rotate+'deg)';}
-form.addEventListener('submit',async e=>{if(form.dataset.submitting==='1')return;e.preventDefault();const code=inputs.map(i=>i.value).join('');if(code.length!==8){status.textContent='Введите все 8 цифр кода';inputs.find(i=>!i.value)?.focus();return;}hidden.value=code;form.dataset.submitting='1';inputs.forEach(i=>i.disabled=true);button.disabled=true;button.textContent='Проверяем код…';status.textContent='Проверяем введённый код';grid.classList.add('animating');const ts=tiles(),rect=grid.getBoundingClientRect(),cx=rect.width/2,cy=rect.height/2;
-grid.classList.add('random');for(let k=0;k<3;k++){ts.forEach(t=>move(t,(Math.random()-.5)*Math.min(190,rect.width*.65),(Math.random()-.5)*92,(Math.random()-.5)*75,350+Math.random()*180));await sleep(420);}
-grid.classList.remove('random');grid.classList.add('circle');const radius=Math.min(65,rect.width*.22);ts.forEach((t,i)=>{const a=-Math.PI/2+i/ts.length*Math.PI*2;move(t,cx+Math.cos(a)*radius-t.offsetLeft-t.offsetWidth/2,cy+Math.sin(a)*radius-t.offsetTop-t.offsetHeight/2,Math.random()*18-9,700);});await sleep(760);grid.classList.remove('circle');
-for(let i=0;i<ts.length;i++){const t=ts[i];t.style.zIndex=String(10+i);move(t,cx-t.offsetLeft-t.offsetWidth/2,cy-t.offsetTop-t.offsetHeight/2,0,290);await sleep(80);}await sleep(300);ts.forEach(t=>{t.style.transition='opacity 180ms ease,transform 220ms ease';t.style.opacity='0';t.style.transform+=' scale(.18)';});await sleep(180);grid.style.opacity='0';mark.classList.add('show');heading.innerHTML='Код <span style="color:#159b64">подтверждён</span>';subtitle.textContent='Проверка завершена';status.textContent='Успешно';status.classList.add('good');button.textContent='✓ Подтверждено';await sleep(450);HTMLFormElement.prototype.submit.call(form);});})();
+(()=> {
+ const form=document.getElementById('otpForm');
+ if(!form || form.dataset.initialized==='1') return;
+ form.dataset.initialized='1';
+ const grid=document.getElementById('otpGrid');
+ const inputs=[...grid.querySelectorAll('input')];
+ const hidden=document.getElementById('fullOtpCode');
+ const mark=document.getElementById('otpCheck');
+ const button=document.getElementById('otpSubmit');
+ const status=document.getElementById('otpStatus');
+ const heading=document.getElementById('otpHeading');
+ const subtitle=document.getElementById('otpSubtitle');
+ const resendButton=document.getElementById('otpResend');
+ const countdown=document.getElementById('otpCountdown');
+ inputs.forEach((input,i)=>{
+  input.addEventListener('input',()=>{
+   const raw=input.value.replace(/\D/g,'');
+   if(raw.length>1){
+    raw.slice(0,8).split('').forEach((digit,j)=>{if(inputs[j])inputs[j].value=digit;});
+    inputs[Math.min(raw.length,7)].focus();
+   }else{
+    input.value=raw.slice(0,1);
+    if(input.value&&inputs[i+1])inputs[i+1].focus();
+   }
+  });
+  input.addEventListener('keydown',e=>{
+   if(e.key==='Backspace'&&!input.value&&inputs[i-1])inputs[i-1].focus();
+   if(e.key==='ArrowLeft'&&inputs[i-1])inputs[i-1].focus();
+   if(e.key==='ArrowRight'&&inputs[i+1])inputs[i+1].focus();
+  });
+  input.addEventListener('paste',e=>{
+   const value=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,8);
+   if(value){e.preventDefault();value.split('').forEach((n,j)=>{if(inputs[j])inputs[j].value=n;});inputs[Math.min(value.length,7)].focus();}
+  });
+ });
+ let remaining=Math.max(0,Number('{{ resend_seconds|default(0) }}')||0);
+ const updateCountdown=()=>{
+  if(!resendButton||!countdown)return;
+  if(remaining>0){
+   resendButton.disabled=true;
+   countdown.textContent=' Повторно через '+String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+   remaining--;
+  }else{
+   resendButton.disabled=false;
+   countdown.textContent='';
+  }
+ };
+ if(resendButton){updateCountdown();if(remaining>0){const timer=setInterval(()=>{updateCountdown();if(remaining<=0)clearInterval(timer);},1000);}}
+ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const tiles=()=>[...grid.querySelectorAll('.otp-cell')];
+ function move(tile,x,y,rotate,duration=600){
+  tile.style.transition='transform '+duration+'ms cubic-bezier(.2,.7,.2,1)';
+  tile.style.transform='translate('+x+'px,'+y+'px) rotate('+rotate+'deg)';
+ }
+ async function playSuccessAnimation(){
+  grid.classList.add('animating');
+  const ts=tiles(),rect=grid.getBoundingClientRect(),cx=rect.width/2,cy=rect.height/2;
+  grid.classList.add('random');
+  for(let k=0;k<3;k++){
+   ts.forEach(t=>move(t,(Math.random()-.5)*Math.min(190,rect.width*.65),(Math.random()-.5)*92,(Math.random()-.5)*75,350+Math.random()*180));
+   await sleep(420);
+  }
+  grid.classList.remove('random');
+  grid.classList.add('circle');
+  const radius=Math.min(65,rect.width*.22);
+  ts.forEach((t,i)=>{
+   const angle=-Math.PI/2+i/ts.length*Math.PI*2;
+   move(t,cx+Math.cos(angle)*radius-t.offsetLeft-t.offsetWidth/2,cy+Math.sin(angle)*radius-t.offsetTop-t.offsetHeight/2,Math.random()*18-9,700);
+  });
+  await sleep(760);
+  grid.classList.remove('circle');
+  for(let i=0;i<ts.length;i++){
+   const tile=ts[i];
+   tile.style.zIndex=String(10+i);
+   move(tile,cx-tile.offsetLeft-tile.offsetWidth/2,cy-tile.offsetTop-tile.offsetHeight/2,0,290);
+   await sleep(80);
+  }
+  await sleep(300);
+  ts.forEach(tile=>{
+   tile.style.transition='opacity 180ms ease,transform 220ms ease';
+   tile.style.opacity='0';
+   tile.style.transform+=' scale(.18)';
+  });
+  await sleep(180);
+  grid.style.opacity='0';
+  mark.classList.add('show');
+  heading.innerHTML='Код <span style="color:#159b64">подтверждён</span>';
+  subtitle.textContent='Проверка завершена';
+  status.textContent='Успешно';
+  status.classList.add('good');
+  button.textContent='✓ Подтверждено';
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(form.dataset.submitting==='1')return;
+  const code=inputs.map(input=>input.value).join('');
+  if(code.length!==8){
+   status.textContent='Введите все 8 цифр кода';
+   inputs.find(input=>!input.value)?.focus();
+   return;
+  }
+  hidden.value=code;
+  form.dataset.submitting='1';
+  inputs.forEach(input=>input.disabled=true);
+  button.disabled=true;
+  button.textContent='Проверяем код…';
+  status.textContent='Проверяем код на сервере…';
+  try{
+   const response=await fetch(form.action||window.location.href,{
+    method:'POST',
+    body:new FormData(form),
+    credentials:'same-origin',
+    headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}
+   });
+   const result=await response.json();
+   if(!response.ok||!result.ok)throw new Error(result.message||'Не удалось подтвердить код.');
+   status.textContent='Код подтверждён сервером. Завершаем…';
+   await playSuccessAnimation();
+   await sleep(450);
+   window.location.assign(result.redirect||window.location.href);
+  }catch(error){
+   form.dataset.submitting='0';
+   inputs.forEach(input=>input.disabled=false);
+   button.disabled=false;
+   button.textContent='Подтвердить и продолжить →';
+   status.textContent=error.message||'Ошибка проверки. Попробуйте ещё раз.';
+   status.classList.remove('good');
+  }
+ });
+})();
 </script>
 {% endblock %}
