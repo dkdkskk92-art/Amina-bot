@@ -4,3 +4,4 @@ Werkzeug==3.0.3
 gunicorn==22.0.0
 Pillow>=10.4,<13.0
 Flask-Limiter==3.8.0
+psycopg2-binary>=2.9.9,<3.0
