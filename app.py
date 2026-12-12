@@ -120,7 +120,7 @@ class EmailCode(db.Model):
     expires_at = db.Column(db.DateTime, nullable=False)
     sent_at = db.Column(db.DateTime, nullable=False, default=now_krasnoyarsk)
     attempts = db.Column(db.Integer, nullable=False, default=0)
-    yandex_id = db.Column(db.String(128), nullable=True)
+    context_id = db.Column("yandex_id", db.String(128), nullable=True)
 
 class Message(db.Model):
     __tablename__ = "messages"
@@ -214,11 +214,7 @@ with app.app_context():
     except Exception: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 0")); db.session.commit()
     except Exception: db.session.rollback()
-    try: db.session.execute(text("ALTER TABLE users ADD COLUMN yandex_id VARCHAR(128)")); db.session.commit()
-    except Exception: db.session.rollback()
     try: db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users(email)")); db.session.commit()
-    except Exception: db.session.rollback()
-    try: db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_yandex_id ON users(yandex_id)")); db.session.commit()
     except Exception: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE messages ADD COLUMN reply_to_id INTEGER")); db.session.commit()
     except: db.session.rollback()
@@ -408,7 +404,7 @@ def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, context_id=None, force=Fal
     record.expires_at = now + timedelta(minutes=10)
     record.sent_at = now
     record.attempts = 0
-    record.yandex_id = context_id
+    record.context_id = context_id
     db.session.commit()
     subject = "Код подтверждения Amina-bot"
     body = (f"Ваш код: {code}\n\nКод действует 10 минут.\n"
@@ -1179,7 +1175,7 @@ def owner_transfer():
             flash("Сначала запроси код передачи прав.", "error")
             return redirect(url_for("administration"))
         try:
-            target_id = int(record.yandex_id or "")
+            target_id = int(record.context_id or "")
         except (TypeError, ValueError):
             db.session.delete(record)
             db.session.commit()
