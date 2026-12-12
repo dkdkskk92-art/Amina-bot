@@ -262,61 +262,91 @@ with app.app_context():
         Master.query.filter(Master.category_id.is_(None)).update({Master.category_id: first_master_category.id}, synchronize_session=False)
         db.session.commit()
 
-    # Перенос системного аккаунта с прежнего ID на зарезервированный нулевой ID.
-    # Ссылки на него сохраняются, обычные пользовательские ID не меняются.
-    system_user = User.query.filter_by(role="system").order_by(User.id.asc()).first()
-    if not system_user:
-        system_user = db.session.get(User, 777)
-        if system_user:
-            system_user.role = "system"
-    if system_user and system_user.id != SYSTEM_USER_ID:
-        legacy_system_id = system_user.id
+    # Безопасный перенос системных аккаунтов на ID 0.
+    # Сначала создаём целевую запись, затем автоматически находим ВСЕ FK,
+    # указывающие на users.id, переносим ссылки и только после этого удаляем старые записи.
+    try:
+        system_users = User.query.filter_by(role="system").order_by(User.id.asc()).all()
         target_system = db.session.get(User, SYSTEM_USER_ID)
         if target_system and target_system.role != "system":
-            raise RuntimeError("Служебный ID занят обычным пользователем; миграция системы остановлена.")
-        if not target_system:
-            system_user.username = f"__system_legacy_{legacy_system_id}"
-            db.session.flush()
-            target_system = User(id=SYSTEM_USER_ID, username="Система", lastname="Уведомления", role="system")
+            raise RuntimeError("Служебный ID 0 занят обычным пользователем; миграция остановлена.")
+
+        if not system_users and not target_system:
+            legacy_777 = db.session.get(User, 777)
+            if legacy_777:
+                legacy_777.role = "system"
+                system_users = [legacy_777]
+
+        legacy_system_users = [u for u in system_users if u.id != SYSTEM_USER_ID]
+        if not target_system and (legacy_system_users or not system_users):
+            system_username = "Система"
+            if User.query.filter_by(username=system_username).first():
+                system_username = "__system_account__"
+            target_system = User(
+                id=SYSTEM_USER_ID, username=system_username,
+                lastname="Уведомления", role="system"
+            )
             target_system.set_password(secrets.token_urlsafe(48))
             db.session.add(target_system)
             db.session.flush()
-        # Все внешние ключи переводятся на новую запись до удаления старой.
-        for table_name, column_name in (
-            ("email_codes", "user_id"),
-            ("messages", "user_id"),
-            ("dialogs", "user1_id"),
-            ("dialogs", "user2_id"),
-            ("private_messages", "sender_id"),
-            ("action_logs", "user_id"),
-            ("help_messages", "user_id"),
-            ("help_messages", "admin_id"),
-        ):
-            db.session.execute(text(
-                f"UPDATE {table_name} SET {column_name} = :new_id WHERE {column_name} = :old_id"
-            ), {"new_id": SYSTEM_USER_ID, "old_id": legacy_system_id})
-        db.session.delete(system_user)
-        db.session.commit()
-        db.session.expire_all()
-        app.logger.info("Системный аккаунт перенесён с ID %s на служебный ID %s", legacy_system_id, SYSTEM_USER_ID)
-    elif not system_user:
-        sys = User(id=SYSTEM_USER_ID, username="Система", lastname="Уведомления", role="system")
-        sys.set_password(secrets.token_urlsafe(48))
-        db.session.add(sys)
-        db.session.commit()
-        app.logger.info("Создан отдельный системный аккаунт с непользовательским ID.")
 
-    # В PostgreSQL после прежнего явного ID системы сбрасываем sequence на максимум
-    # среди обычных положительных ID, чтобы следующая регистрация получила следующий номер.
+        if target_system:
+            inspector = db.inspect(db.engine)
+            preparer = db.engine.dialect.identifier_preparer
+            user_references = []
+            for table_name in inspector.get_table_names():
+                if table_name == "users":
+                    continue
+                for foreign_key in inspector.get_foreign_keys(table_name):
+                    if foreign_key.get("referred_table") != "users":
+                        continue
+                    local_columns = foreign_key.get("constrained_columns") or []
+                    remote_columns = foreign_key.get("referred_columns") or []
+                    user_references.extend(
+                        (table_name, local_column)
+                        for local_column, remote_column in zip(local_columns, remote_columns)
+                        if remote_column == "id"
+                    )
+
+            for legacy_user in legacy_system_users:
+                old_id = legacy_user.id
+                for table_name, column_name in user_references:
+                    table_sql = preparer.quote(table_name)
+                    column_sql = preparer.quote(column_name)
+                    db.session.execute(text(
+                        f"UPDATE {table_sql} SET {column_sql} = :new_id WHERE {column_sql} = :old_id"
+                    ), {"new_id": SYSTEM_USER_ID, "old_id": old_id})
+                db.session.delete(legacy_user)
+            db.session.commit()
+            db.session.expire_all()
+            if legacy_system_users:
+                app.logger.info(
+                    "Системные аккаунты перенесены на ID %s; старых записей: %s",
+                    SYSTEM_USER_ID, len(legacy_system_users)
+                )
+        else:
+            db.session.commit()
+            app.logger.info("Системный аккаунт уже находится на зарезервированном ID.")
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Безопасная миграция системного аккаунта не выполнена; транзакция отменена.")
+        raise
+
+    # PostgreSQL: корректируем sequence только если для users.id она действительно существует.
     if db.engine.dialect.name == "postgresql":
-        db.session.execute(text("""
-            SELECT setval(
-                pg_get_serial_sequence('users', 'id'),
-                COALESCE((SELECT MAX(id) FROM users WHERE id > 0), 1),
-                EXISTS(SELECT 1 FROM users WHERE id > 0)
-            )
-        """))
-        db.session.commit()
+        sequence_name = db.session.execute(
+            text("SELECT pg_get_serial_sequence('users', 'id')")
+        ).scalar()
+        if sequence_name:
+            db.session.execute(text("""
+                SELECT setval(
+                    :sequence_name,
+                    COALESCE((SELECT MAX(id) FROM users WHERE id > 0), 1),
+                    EXISTS(SELECT 1 FROM users WHERE id > 0)
+                )
+            """), {"sequence_name": sequence_name})
+            db.session.commit()
 
 # ============================================================
 # Хелперы
