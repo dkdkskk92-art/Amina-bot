@@ -704,7 +704,7 @@ def support():
 
 
 @app.route("/sponsor/create", methods=["POST"])
-@limiter.limit("10 per hour", methods=["POST"])
+@limiter.limit("30 per hour", methods=["POST"])
 def sponsor_create():
     user = get_current_user()
     if not user:
