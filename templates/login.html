@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Вход</h1>
 <form method="post">
-    <input type="text" name="email" placeholder="Электронная почта" autocomplete="email" required>
+    <input type="text" name="username" placeholder="Логин" autocomplete="username" maxlength="32" required>
     <div style="position:relative">
         <input name="password" type="password" id="passLogin" placeholder="Пароль" autocomplete="current-password" required style="padding-right:44px">
         <span onclick="togglePass('passLogin')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
