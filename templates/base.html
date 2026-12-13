@@ -297,7 +297,15 @@
             z-index: 0;
             overflow: hidden;
             pointer-events: none;
-            background: #d8d2e8;
+            background: #36c8c0;
+        }
+        .site-background::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: rgba(36, 190, 181, .42);
         }
         .site-background__layer {
             position: absolute;
