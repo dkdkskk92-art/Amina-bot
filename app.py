@@ -756,12 +756,16 @@ def sponsor_create():
             payment_status = quickpay_response.status
     except (HTTPError, URLError, TimeoutError) as exc:
         app.logger.error("YooMoney Quickpay request failed: %s", exc)
+        payment.status = "failed"
+        db.session.commit()
         flash("ЮMoney пока не смог подготовить страницу оплаты. Попробуй позже.", "error")
         return redirect(url_for("support"))
 
     parsed_payment_url = urlparse(payment_url)
     if payment_status != 200 or parsed_payment_url.scheme != "https" or parsed_payment_url.hostname != "yoomoney.ru":
         app.logger.error("Unexpected YooMoney Quickpay response: status=%s host=%s", payment_status, parsed_payment_url.hostname)
+        payment.status = "failed"
+        db.session.commit()
         flash("ЮMoney вернул некорректный адрес оплаты. Платёж не был начат.", "error")
         return redirect(url_for("support"))
 
