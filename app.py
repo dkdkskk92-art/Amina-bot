@@ -7,7 +7,9 @@ import hashlib
 import json
 import sqlite3
 from decimal import Decimal, InvalidOperation
-from urllib.parse import quote
+from urllib.parse import quote, urlencode, urlparse
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text, inspect as sa_inspect
@@ -729,18 +731,41 @@ def sponsor_create():
     db.session.add(payment)
     db.session.commit()
 
-    # Отправляем пользователя на стандартную платёжную форму ЮMoney.
-    page = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Переход к ЮMoney</title>
-<style>body{{font:16px Arial,sans-serif;padding:24px;color:#222}}button{{display:block;width:100%;max-width:360px;min-height:52px;margin-top:20px;padding:12px 18px;border:0;border-radius:12px;background:#1689e8;color:#fff;font-size:17px;font-weight:600;cursor:pointer}}</style></head>
-<body><p>Для перехода к безопасной оплате ЮMoney нажми кнопку ниже.</p>
-<form id="ym" method="post" target="_blank" action="https://yoomoney.ru/quickpay/confirm">
-<input type="hidden" name="receiver" value="{receiver}">
-<input type="hidden" name="quickpay-form" value="button">
-<input type="hidden" name="paymentType" value="{payment_type}">
-<input type="hidden" name="sum" value="{amount:.2f}">
-<input type="hidden" name="label" value="{label}">
-<button type="submit">Перейти к оплате ЮMoney</button></form></body></html>"""
-    response = app.make_response(page)
+    # Создаём Quickpay-запрос с сервера и перенаправляем пользователя
+    # на конечный URL подтверждения, который вернёт ЮMoney после POST.
+    quickpay_data = urlencode({
+        "receiver": receiver,
+        "quickpay-form": "button",
+        "paymentType": payment_type,
+        "sum": f"{amount:.2f}",
+        "label": label,
+    }).encode("utf-8")
+    quickpay_request = Request(
+        "https://yoomoney.ru/quickpay/confirm",
+        data=quickpay_data,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "text/html",
+            "User-Agent": "Amina-bot/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(quickpay_request, timeout=20) as quickpay_response:
+            payment_url = quickpay_response.geturl()
+            payment_status = quickpay_response.status
+    except (HTTPError, URLError, TimeoutError) as exc:
+        app.logger.error("YooMoney Quickpay request failed: %s", exc)
+        flash("ЮMoney пока не смог подготовить страницу оплаты. Попробуй позже.", "error")
+        return redirect(url_for("support"))
+
+    parsed_payment_url = urlparse(payment_url)
+    if payment_status != 200 or parsed_payment_url.scheme != "https" or parsed_payment_url.hostname != "yoomoney.ru":
+        app.logger.error("Unexpected YooMoney Quickpay response: status=%s host=%s", payment_status, parsed_payment_url.hostname)
+        flash("ЮMoney вернул некорректный адрес оплаты. Платёж не был начат.", "error")
+        return redirect(url_for("support"))
+
+    response = redirect(payment_url, code=303)
     response.headers["Cache-Control"] = "no-store"
     return response
 
