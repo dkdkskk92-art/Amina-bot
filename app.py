@@ -717,7 +717,7 @@ def sponsor_create():
         return redirect(url_for("support"))
 
     receiver = os.environ.get("YOOMONEY_RECEIVER", "")
-    if not re.fullmatch(r"410\\d{10,16}", receiver):
+    if not re.fullmatch(r"410\d{10,16}", receiver):
         flash("Приём платежей пока не настроен. Администрации нужно добавить YOOMONEY_RECEIVER в Bothost.", "error")
         return redirect(url_for("support"))
 
