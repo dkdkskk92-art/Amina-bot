@@ -99,6 +99,7 @@
     <h1 class="my-profile-heading">МОЙ ПРОФИЛЬ</h1>
 
     <form class="my-profile-form" method="post" action="">
+        <input type="hidden" name="action" value="update_info">
         {# Если в проекте используется Flask-WTF, раскомментируйте следующую строку: #}
         {# {{ form.csrf_token }} #}
 
@@ -115,6 +116,12 @@
         </div>
 
         <div class="my-profile-row">
+            <label for="theme">Тема оформления</label>
+            <input type="hidden" id="theme" name="theme" value="{{ user.theme or 'system' }}">
+            <button type="button" id="themeSelectButton" class="gender-select-trigger"><span id="themeSelectLabel">{{ {'light':'Светлая','dark':'Тёмная','system':'Как в системе'}.get(user.theme or 'system') }}</span><span aria-hidden="true">⌄</span></button>
+        </div>
+
+        <div class="my-profile-row">
             <label for="gender">Пол</label>
             <input type="hidden" id="gender" name="gender" value="{{ user.gender or '' }}">
             <button type="button" id="genderSelectButton" class="gender-select-trigger"><span id="genderSelectLabel">{{ user.gender or 'Не указан' }}</span><span aria-hidden="true">⌄</span></button>
@@ -125,6 +132,6 @@
     </form>
 </section>
 <script>
-(()=>{const init=()=>{const b=document.getElementById('genderSelectButton'),i=document.getElementById('gender'),l=document.getElementById('genderSelectLabel');if(!b||!i||!l||b.dataset.ready)return;b.dataset.ready='1';b.addEventListener('click',async()=>{const opts=[{label:'Не указан',value:''},{label:'Мужской',value:'Мужской'},{label:'Женский',value:'Женский'}];const v=await window.glassSelect('Пол',opts,i.value);if(v===null||v===undefined)return;i.value=v;l.textContent=opts.find(o=>o.value===v)?.label||'Не указан';});};document.addEventListener('app:page-ready',init);init();})();
+(()=>{const init=()=>{const setup=(buttonId,inputId,labelId,title,opts)=>{const b=document.getElementById(buttonId),i=document.getElementById(inputId),l=document.getElementById(labelId);if(!b||!i||!l||b.dataset.ready)return;b.dataset.ready='1';b.addEventListener('click',async()=>{const v=await window.glassSelect(title,opts,i.value);if(v===null||v===undefined)return;i.value=v;l.textContent=opts.find(o=>o.value===v)?.label||opts[0].label;});};setup('genderSelectButton','gender','genderSelectLabel','Пол',[{label:'Не указан',value:''},{label:'Мужской',value:'Мужской'},{label:'Женский',value:'Женский'}]);setup('themeSelectButton','theme','themeSelectLabel','Тема оформления',[{label:'Светлая',value:'light'},{label:'Тёмная',value:'dark'},{label:'Как в системе',value:'system'}]);};document.addEventListener('app:page-ready',init);init();})();
 </script>
 {% endblock %}
