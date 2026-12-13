@@ -330,9 +330,9 @@ with app.app_context():
 # ============================================================
 # Хелперы
 # ============================================================
-USERNAME_RE = re.compile(r"^[А-Яа-яЁёA-Za-z0-9_.]{3,32}$")
+USERNAME_RE = re.compile(r"^[А-Яа-яA-Za-z0-9_.]{3,32}$")
 STAFF_ROLES = {"owner", "co_owner", "admin", "moderator"}
-PASSWORD_RE = re.compile(r"^[А-Яа-яЁёA-Za-z0-9_.]{12,64}$")
+PASSWORD_RE = re.compile(r"^[А-Яа-яA-Za-z0-9_.]{12,64}$")
 
 
 def validate_registration(username, password, password2):
