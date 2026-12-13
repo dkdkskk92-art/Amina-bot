@@ -94,6 +94,7 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=now_krasnoyarsk)
     last_seen = db.Column(db.DateTime, default=now_krasnoyarsk)
     gender = db.Column(db.String(10), default="Мужской")
+    theme = db.Column(db.String(12), nullable=False, default="system")
     
     role = db.Column(db.String(20), default="user", nullable=False)
     is_banned = db.Column(db.Boolean, default=False, nullable=False)
@@ -193,6 +194,13 @@ class Master(db.Model):
 # ============================================================
 with app.app_context():
     db.create_all()
+
+    # Добавляем настройку темы для существующих аккаунтов.
+    try:
+        db.session.execute(text("ALTER TABLE users ADD COLUMN theme VARCHAR(12) NOT NULL DEFAULT 'system'"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
 
     # Поля способов входа добавляются без удаления и перенумерации существующих пользователей.
     # Старые адреса очищаются; почтовая таблица и индекс больше не нужны.
@@ -394,7 +402,9 @@ def add_security_headers(response):
 
 @app.context_processor
 def inject_csrf_token():
-    return {"csrf_token": session.get("_csrf_token", "")}
+    user = get_current_user()
+    theme = user.theme if user and user.theme in {"light", "dark", "system"} else "system"
+    return {"csrf_token": session.get("_csrf_token", ""), "current_theme": theme}
 
 def get_current_user():
     uid = session.get("user_id")
@@ -578,6 +588,8 @@ def profile():
         if action == "update_info":
             user.lastname = clean_text(request.form.get("lastname", ""))
             user.gender = request.form.get("gender", "Мужской")
+            selected_theme = request.form.get("theme", "system")
+            user.theme = selected_theme if selected_theme in {"light", "dark", "system"} else "system"
             db.session.commit()
             flash("Профиль обновлён", "success")
         elif action == "change_password":
