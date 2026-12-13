@@ -5,11 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}Сайт{% endblock %}</title>
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;700&family=Shantell+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
     <style>
-         :root { --font-ui: 'Shantell Sans', system-ui, sans-serif; --font-display: 'Caveat', cursive; }
+        @font-face {
+            font-family: 'Sibiria';
+            src: url("{{ url_for('static', filename='fonts/Sibiria.woff2') }}") format('woff2');
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+        }
+    </style>
+    <style>
+         :root { --font-ui: 'Sibiria', system-ui, sans-serif; --font-display: 'Sibiria', system-ui, sans-serif; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         
         body {
