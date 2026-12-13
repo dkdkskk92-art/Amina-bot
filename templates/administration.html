@@ -43,17 +43,11 @@
         <p style="font-size:13px;color:#555;margin-bottom:12px;">Укажи ID зарегистрированного пользователя и подтверди передачу текущим паролем. После проверки пароля права владельца перейдут выбранному аккаунту, а у тебя останутся обычные права пользователя.</p>
         <form method="post" action="{{ url_for('owner_transfer') }}">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="action" value="start">
             <label for="owner-transfer-target" style="display:block;margin-bottom:6px;font-size:13px;">ID получателя</label>
             <input id="owner-transfer-target" type="number" name="target_id" min="1" step="1" placeholder="Например, 12" required>
-            <button type="submit">Отправить код подтверждения</button>
-        </form>
-        <form method="post" action="{{ url_for('owner_transfer') }}" style="margin-top:14px;">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="action" value="confirm">
-            <label for="owner-transfer-code" style="display:block;margin-bottom:6px;font-size:13px;">Код из письма</label>
-            <input id="owner-transfer-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="8 цифр" autocomplete="one-time-code" required>
-            <button type="submit" class="btn-success">Подтвердить передачу</button>
+            <label for="owner-transfer-password" style="display:block;margin-bottom:6px;font-size:13px;">Текущий пароль владельца</label>
+            <input id="owner-transfer-password" type="password" name="current_password" autocomplete="current-password" placeholder="Введите пароль для подтверждения" required>
+            <button type="submit" class="btn-success">Подтвердить передачу прав</button>
         </form>
     </section>
     {% endif %}
