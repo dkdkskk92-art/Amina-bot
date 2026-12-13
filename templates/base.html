@@ -20,6 +20,15 @@
         
         body {
             font-family: var(--font-ui);
+            font-weight: 700;
+        }
+
+        /* Единая жирность текста на всех страницах и элементах */
+        body * {
+            font-weight: 700 !important;
+        }
+
+        body {
             background: url("{{ url_for('static', filename='images/bg.jpg') }}") no-repeat center center fixed;
             background-size: cover;
             
