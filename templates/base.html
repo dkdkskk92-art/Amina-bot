@@ -1,9 +1,41 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="{{ current_theme|default('system') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>{% block title %}Сайт{% endblock %}</title>
+<style>
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="dark"] body{color:#f3f4f6;background:#101a20}
+html[data-theme="dark"] .site-background{background:#102f35}
+html[data-theme="dark"] .site-background::after{background:rgba(0,0,0,.42)}
+html[data-theme="dark"] .card-glass{background:rgba(18,28,34,.68);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .card h1,html[data-theme="dark"] .card-content,html[data-theme="dark"] .my-profile-heading,html[data-theme="dark"] .my-profile-row label{color:#f3f4f6}
+html[data-theme="dark"] .bottom-nav{background:rgba(20,29,36,.9);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .nav-item{color:#c5cbd1}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea,html[data-theme="dark"] select,html[data-theme="dark"] .gender-select-trigger{color:#f3f4f6;background:rgba(30,43,51,.78);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .my-profile-card{background:rgba(18,28,34,.76);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .my-profile-value,html[data-theme="dark"] .my-profile-save{color:#f3f4f6}
+html[data-theme="dark"] .masters-tab,html[data-theme="dark"] .master-card,html[data-theme="dark"] .master-card-content,html[data-theme="dark"] .masters-tabs-wrap{color:#f3f4f6;background-color:rgba(20,34,42,.72);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .master-card-description,html[data-theme="dark"] .masters-empty{color:#e1e7eb}
+@media(prefers-color-scheme:dark){
+html[data-theme="system"]{color-scheme:dark}
+html[data-theme="system"] body{color:#f3f4f6;background:#101a20}
+html[data-theme="system"] .site-background{background:#102f35}
+html[data-theme="system"] .site-background::after{background:rgba(0,0,0,.42)}
+html[data-theme="system"] .card-glass{background:rgba(18,28,34,.68);border-color:rgba(255,255,255,.2)}
+html[data-theme="system"] .card h1,html[data-theme="system"] .card-content,html[data-theme="system"] .my-profile-heading,html[data-theme="system"] .my-profile-row label{color:#f3f4f6}
+html[data-theme="system"] .bottom-nav{background:rgba(20,29,36,.9);border-color:rgba(255,255,255,.2)}
+html[data-theme="system"] .nav-item{color:#c5cbd1}
+html[data-theme="system"] input,html[data-theme="system"] textarea,html[data-theme="system"] select,html[data-theme="system"] .gender-select-trigger{color:#f3f4f6;background:rgba(30,43,51,.78);border-color:rgba(255,255,255,.2)}
+html[data-theme="system"] .my-profile-card{background:rgba(18,28,34,.76);border-color:rgba(255,255,255,.2)}
+html[data-theme="system"] .my-profile-value,html[data-theme="system"] .my-profile-save{color:#f3f4f6}
+html[data-theme="system"] .masters-tab,html[data-theme="system"] .master-card,html[data-theme="system"] .master-card-content,html[data-theme="system"] .masters-tabs-wrap{color:#f3f4f6;background-color:rgba(20,34,42,.72);border-color:rgba(255,255,255,.2)}
+html[data-theme="system"] .master-card-description,html[data-theme="system"] .masters-empty{color:#e1e7eb}
+}
+/* Увеличение мелкого текста по образцу подписей разделов каталога. */
+body :where(p,span,label,a,li,small,.label,.value,.message-time,.message-text,.chat-last-msg,.chat-meta,.master-card-description,.master-card-phone,.my-profile-row label,.my-profile-value){font-size:max(16px,1em)!important}
+</style>
     <meta name="csrf-token" content="{{ csrf_token }}">
     <style>
         @font-face {
