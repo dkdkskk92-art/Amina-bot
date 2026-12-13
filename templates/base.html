@@ -538,6 +538,7 @@ body :where(p,span,label,a,li,small,button,.label,.value,.message-time,.message-
 
                 const html = await response.text();
                 const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+                document.documentElement.dataset.theme = nextDocument.documentElement.dataset.theme || 'system';
                 const nextContent = nextDocument.querySelector(contentSelector);
 
                 if (!nextContent) throw new Error('Не найден контейнер страницы');
@@ -631,6 +632,7 @@ body :where(p,span,label,a,li,small,button,.label,.value,.message-time,.message-
                     const html = await response.text();
                     const finalUrl = response.url || action.href;
                     const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+                document.documentElement.dataset.theme = nextDocument.documentElement.dataset.theme || 'system';
                     const nextContent = nextDocument.querySelector(contentSelector);
                     if (!nextContent) throw new Error('Ответ не содержит страницу');
                     cleanupPage();
