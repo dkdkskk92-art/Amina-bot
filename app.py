@@ -721,6 +721,9 @@ def sponsor_create():
         flash("Приём платежей пока не настроен. Администрации нужно добавить YOOMONEY_RECEIVER в Bothost.", "error")
         return redirect(url_for("support"))
 
+    payment_type = request.form.get("payment_type", "AC")
+    if payment_type not in {"PC", "AC"}:
+        payment_type = "AC"
     label = "am" + secrets.token_urlsafe(24).replace("-", "").replace("_", "")[:30]
     payment = SponsorPayment(user_id=user.id, label=label, expected_amount=amount, status="pending")
     db.session.add(payment)
@@ -732,7 +735,7 @@ def sponsor_create():
 <form id="ym" method="post" action="https://yoomoney.ru/quickpay/confirm">
 <input type="hidden" name="receiver" value="{receiver}">
 <input type="hidden" name="quickpay-form" value="button">
-<input type="hidden" name="paymentType" value="AC">
+<input type="hidden" name="paymentType" value="{payment_type}">
 <input type="hidden" name="sum" value="{amount:.2f}">
 <input type="hidden" name="label" value="{label}">
 <button type="submit">Перейти к оплате</button></form>
