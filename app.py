@@ -6,6 +6,8 @@ import hmac
 import hashlib
 import json
 import sqlite3
+from decimal import Decimal, InvalidOperation
+from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text, inspect as sa_inspect
@@ -187,6 +189,20 @@ class Master(db.Model):
     category = db.relationship('MasterCategory', backref='masters')
     created_at = db.Column(db.DateTime, default=now_krasnoyarsk, nullable=False)
     updated_at = db.Column(db.DateTime, default=now_krasnoyarsk, onupdate=now_krasnoyarsk, nullable=False)
+
+
+class SponsorPayment(db.Model):
+    __tablename__ = "sponsor_payments"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    label = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    expected_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    credited_amount = db.Column(db.Numeric(12, 2), nullable=True)
+    operation_id = db.Column(db.String(64), unique=True, nullable=True)
+    status = db.Column(db.String(16), nullable=False, default="pending")
+    created_at = db.Column(db.DateTime, nullable=False, default=now_krasnoyarsk)
+    paid_at = db.Column(db.DateTime, nullable=True)
+    user = db.relationship("User", backref=db.backref("sponsor_payments", lazy=True))
 
 
 # ============================================================
@@ -673,14 +689,118 @@ def user_action(user_id):
 def support():
     user = get_current_user()
     if not user: return redirect(url_for("login"))
-    
-    # Ищем диалог с системой для карточки уведомлений
+
     sys_dialog = Dialog.query.filter(or_(
         and_(Dialog.user1_id == user.id, Dialog.user2_id == SYSTEM_USER_ID),
         and_(Dialog.user1_id == SYSTEM_USER_ID, Dialog.user2_id == user.id)
     )).first()
-    
-    return render_template("support.html", sys_dialog=sys_dialog)
+    # Записи выбираются только по ID текущей сессии, не по параметрам клиента.
+    sponsor_payments = SponsorPayment.query.filter_by(user_id=user.id).order_by(
+        SponsorPayment.created_at.desc(), SponsorPayment.id.desc()
+    ).limit(50).all()
+    return render_template("support.html", sys_dialog=sys_dialog, sponsor_payments=sponsor_payments)
+
+
+@app.route("/sponsor/create", methods=["POST"])
+@limiter.limit("10 per hour", methods=["POST"])
+def sponsor_create():
+    user = get_current_user()
+    if not user:
+        return redirect(url_for("login"))
+    try:
+        amount = Decimal((request.form.get("amount") or "").replace(",", ".")).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        flash("Укажи корректную сумму.", "error")
+        return redirect(url_for("support"))
+    if amount < Decimal("2.00") or amount > Decimal("15000.00"):
+        flash("Сумма должна быть от 2 до 15 000 ₽.", "error")
+        return redirect(url_for("support"))
+
+    receiver = os.environ.get("YOOMONEY_RECEIVER", "")
+    if not re.fullmatch(r"410\\d{10,16}", receiver):
+        flash("Приём платежей пока не настроен. Администрации нужно добавить YOOMONEY_RECEIVER в Bothost.", "error")
+        return redirect(url_for("support"))
+
+    label = "am" + secrets.token_urlsafe(24).replace("-", "").replace("_", "")[:30]
+    payment = SponsorPayment(user_id=user.id, label=label, expected_amount=amount, status="pending")
+    db.session.add(payment)
+    db.session.commit()
+
+    # Отправляем пользователя на стандартную платёжную форму ЮMoney.
+    page = f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Переход к ЮMoney</title>
+<body><p>Переходим к безопасной странице оплаты ЮMoney…</p>
+<form id="ym" method="post" action="https://yoomoney.ru/quickpay/confirm">
+<input type="hidden" name="receiver" value="{receiver}">
+<input type="hidden" name="quickpay-form" value="button">
+<input type="hidden" name="paymentType" value="AC">
+<input type="hidden" name="sum" value="{amount:.2f}">
+<input type="hidden" name="label" value="{label}">
+<button type="submit">Перейти к оплате</button></form>
+<script>document.getElementById('ym').submit();</script></body></html>"""
+    response = app.make_response(page)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/yoomoney/notify", methods=["POST"])
+@limiter.limit("120 per minute", methods=["POST"])
+def yoomoney_notify():
+    secret = os.environ.get("YOOMONEY_NOTIFICATION_SECRET", "")
+    if not secret:
+        app.logger.error("ЮMoney notification secret is not configured.")
+        return "Notifications are not configured", 503
+
+    payload = request.form.to_dict(flat=True)
+    received_sign = payload.pop("sign", "")
+    if not received_sign:
+        return "Missing signature", 400
+
+    signed_string = "&".join(
+        f"{key}={quote(value, safe='~')}"
+        for key, value in sorted(payload.items())
+    )
+    expected_sign = hmac.new(
+        secret.encode("utf-8"), signed_string.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sign, received_sign.lower()):
+        app.logger.warning("Rejected invalid YooMoney notification signature.")
+        return "Invalid signature", 403
+
+    if payload.get("notification_type") not in {"p2p-incoming", "card-incoming"}:
+        return "Unsupported notification", 200
+    if payload.get("currency") != "643" or payload.get("unaccepted", "false").lower() == "true":
+        return "Ignored notification", 200
+
+    label = payload.get("label", "")
+    operation_id = payload.get("operation_id", "")
+    if not label or not operation_id:
+        return "Missing payment reference", 200
+
+    payment = SponsorPayment.query.filter_by(label=label).with_for_update().first()
+    if not payment:
+        # Перевод без метки или с неизвестной меткой не привязываем к пользователю.
+        return "Unknown label", 200
+    if payment.status == "paid":
+        return "Already processed", 200
+    try:
+        withdrawn = Decimal(payload.get("withdraw_amount", "0")).quantize(Decimal("0.01"))
+        credited = Decimal(payload.get("amount", "0")).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        return "Invalid amount", 400
+    if withdrawn != Decimal(payment.expected_amount).quantize(Decimal("0.01")) or credited <= 0:
+        return "Amount mismatch", 200
+    if SponsorPayment.query.filter_by(operation_id=operation_id).first():
+        return "Duplicate operation", 200
+
+    payment.operation_id = operation_id
+    payment.credited_amount = credited
+    payment.status = "paid"
+    try:
+        payment.paid_at = datetime.fromisoformat(payload.get("datetime", "").replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        payment.paid_at = now_krasnoyarsk()
+    db.session.commit()
+    return "OK", 200
 
 @app.route("/volunteer_apply", methods=["POST"])
 def volunteer_apply():
