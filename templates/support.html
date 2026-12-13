@@ -22,23 +22,19 @@
             </div>
         </div>
 
-        <!-- Карточка 2: Поддержка проекта -->
-        <a href="https://yoomoney.ru/fundraise/1M50MEK1OH4.261213"
-           target="_blank" rel="noopener noreferrer"
-           class="chat-list-item"
-           style="border-bottom: 1px solid rgba(0,0,0,0.05); text-decoration: none; color: inherit; background: #ffffff;">
+        <!-- Карточка 2: Спонсор -->
+        <div onclick="showForm('sponsor')" class="chat-list-item" style="border-bottom: 1px solid rgba(0,0,0,0.05); cursor: pointer; background: #ffffff;">
             <div class="chat-avatar" style="background: transparent; position: relative; overflow: hidden;">
                 <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;
                             background: #ff6600;
                             -webkit-mask: url('{{ url_for('static', filename='images/logo.png') }}') center / 65% no-repeat;
-                            mask: url('{{ url_for('static', filename='images/logo.png') }}') center / 65% no-repeat;">
-                </div>
+                            mask: url('{{ url_for('static', filename='images/logo.png') }}') center / 65% no-repeat;"></div>
             </div>
             <div class="chat-info">
                 <div class="chat-name">Стать спонсором</div>
-                <div class="chat-last-msg">Добровольно поддержать проект через ЮMoney</div>
+                <div class="chat-last-msg">Поддержать проект и посмотреть свои переводы</div>
             </div>
-        </a>
+        </div>
 
         <!-- Карточка 3: Системные уведомления -->
         {% if sys_dialog %}
@@ -71,6 +67,43 @@
         </div>
         {% endif %}
 
+    </div>
+</div>
+
+<div id="sponsor-form" style="display: none;">
+    <div class="dialog-header">
+        <a href="javascript:void(0)" onclick="showList()" style="cursor: pointer;">←</a>
+        <h2>Поддержать проект</h2>
+    </div>
+    <div style="background: rgba(255,255,255,0.7); padding: 15px; border-radius: 15px;">
+        <p>Выбери сумму добровольной поддержки. Оплата откроется на защищённой странице ЮMoney.</p>
+        <form method="post" action="{{ url_for('sponsor_create') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label for="sponsor-amount">Сумма, ₽</label>
+            <input id="sponsor-amount" type="number" name="amount" min="2" max="15000" step="0.01" placeholder="Например, 300" required>
+            <button type="submit" class="btn-success">Перейти к оплате</button>
+        </form>
+        <p style="font-size: 12px; opacity: .75;">В истории ниже отображаются только платежи, созданные из твоего аккаунта. Если ссылкой воспользуется другой человек, платёж всё равно будет связан с аккаунтом, создавшим ссылку.</p>
+    </div>
+
+    <h3 style="margin-top: 20px;">Мои переводы</h3>
+    <div style="background: rgba(255,255,255,0.7); padding: 12px; border-radius: 15px;">
+        {% if sponsor_payments %}
+            {% for payment in sponsor_payments %}
+            <div style="padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.07);">
+                <div style="display:flex; justify-content:space-between; gap:10px;">
+                    <strong>{{ "%.2f"|format(payment.expected_amount|float) }} ₽</strong>
+                    <span>{% if payment.status == 'paid' %}Зачислено{% else %}Ожидает оплаты{% endif %}</span>
+                </div>
+                <div style="font-size: 12px; opacity: .7;">
+                    {% if payment.paid_at %}{{ payment.paid_at.strftime('%d.%m.%Y %H:%M') }}{% else %}Создано: {{ payment.created_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}
+                    {% if payment.credited_amount %} · Получено: {{ "%.2f"|format(payment.credited_amount|float) }} ₽{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p>Пока нет созданных платежей.</p>
+        {% endif %}
     </div>
 </div>
 
@@ -122,10 +155,12 @@
 <script>
     function showForm(type) {
         document.getElementById('support-list').style.display = 'none';
-        document.getElementById('volunteer-form').style.display = 'block';
+        document.getElementById('volunteer-form').style.display = type === 'volunteer' ? 'block' : 'none';
+        document.getElementById('sponsor-form').style.display = type === 'sponsor' ? 'block' : 'none';
     }
     function showList() {
         document.getElementById('volunteer-form').style.display = 'none';
+        document.getElementById('sponsor-form').style.display = 'none';
         document.getElementById('support-list').style.display = 'block';
     }
 
