@@ -730,16 +730,16 @@ def sponsor_create():
     db.session.commit()
 
     # Отправляем пользователя на стандартную платёжную форму ЮMoney.
-    page = f"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Переход к ЮMoney</title>
-<body><p>Переходим к безопасной странице оплаты ЮMoney…</p>
-<form id="ym" method="post" action="https://yoomoney.ru/quickpay/confirm">
+    page = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Переход к ЮMoney</title>
+<style>body{{font:16px Arial,sans-serif;padding:24px;color:#222}}button{{display:block;width:100%;max-width:360px;min-height:52px;margin-top:20px;padding:12px 18px;border:0;border-radius:12px;background:#1689e8;color:#fff;font-size:17px;font-weight:600;cursor:pointer}}</style></head>
+<body><p>Для перехода к безопасной оплате ЮMoney нажми кнопку ниже.</p>
+<form id="ym" method="post" target="_blank" action="https://yoomoney.ru/quickpay/confirm">
 <input type="hidden" name="receiver" value="{receiver}">
 <input type="hidden" name="quickpay-form" value="button">
 <input type="hidden" name="paymentType" value="{payment_type}">
 <input type="hidden" name="sum" value="{amount:.2f}">
 <input type="hidden" name="label" value="{label}">
-<button type="submit">Перейти к оплате</button></form>
-<script>document.getElementById('ym').submit();</script></body></html>"""
+<button type="submit">Перейти к оплате ЮMoney</button></form></body></html>"""
     response = app.make_response(page)
     response.headers["Cache-Control"] = "no-store"
     return response
