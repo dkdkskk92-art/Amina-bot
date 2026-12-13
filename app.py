@@ -5,9 +5,7 @@ import secrets
 import hmac
 import hashlib
 import json
-import smtplib
 import sqlite3
-from email.message import EmailMessage
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import or_, and_, text, inspect as sa_inspect
@@ -100,8 +98,6 @@ class User(db.Model):
     role = db.Column(db.String(20), default="user", nullable=False)
     is_banned = db.Column(db.Boolean, default=False, nullable=False)
     mute_until = db.Column(db.DateTime, nullable=True)
-    email = db.Column(db.String(254), unique=True, nullable=True, index=True)
-    email_verified = db.Column(db.Boolean, nullable=False, default=False)
 
     def set_password(self, password: str):
         self.password_hash = generate_password_hash(password)
@@ -110,17 +106,6 @@ class User(db.Model):
     def is_muted(self):
         return self.mute_until and self.mute_until > now_krasnoyarsk()
 
-
-class EmailCode(db.Model):
-    __tablename__ = "email_codes"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    purpose = db.Column(db.String(32), nullable=False)
-    code_hash = db.Column(db.String(64), nullable=False)
-    expires_at = db.Column(db.DateTime, nullable=False)
-    sent_at = db.Column(db.DateTime, nullable=False, default=now_krasnoyarsk)
-    attempts = db.Column(db.Integer, nullable=False, default=0)
-    context_id = db.Column("yandex_id", db.String(128), nullable=True)
 
 class Message(db.Model):
     __tablename__ = "messages"
@@ -210,12 +195,13 @@ with app.app_context():
     db.create_all()
 
     # Поля способов входа добавляются без удаления и перенумерации существующих пользователей.
-    try: db.session.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(254)")); db.session.commit()
-    except Exception: db.session.rollback()
-    try: db.session.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 0")); db.session.commit()
-    except Exception: db.session.rollback()
-    try: db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users(email)")); db.session.commit()
-    except Exception: db.session.rollback()
+    # Старые адреса и почтовые коды больше не используются.
+    try:
+        db.session.execute(text("UPDATE users SET email = NULL, email_verified = 0"))
+        db.session.execute(text("DROP TABLE IF EXISTS email_codes"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
     try: db.session.execute(text("ALTER TABLE messages ADD COLUMN reply_to_id INTEGER")); db.session.commit()
     except: db.session.rollback()
     try: db.session.execute(text("ALTER TABLE messages ADD COLUMN is_edited BOOLEAN DEFAULT 0")); db.session.commit()
@@ -344,119 +330,17 @@ with app.app_context():
 # ============================================================
 # Хелперы
 # ============================================================
-USERNAME_RE = re.compile(r"^[а-яА-ЯёЁ0-9_]{3,32}$")
+USERNAME_RE = re.compile(r"^[А-Яа-яЁёA-Za-z0-9_.]{3,32}$")
 STAFF_ROLES = {"owner", "co_owner", "admin", "moderator"}
-PASSWORD_RE = re.compile(r"^[a-zA-Zа-яА-ЯёЁ0-9]{12,64}$")
-
-
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-OTP_PURPOSE_EMAIL = "email_verify"
-
-def normalize_email(value):
-    return (value or "").strip().lower()
-
-def email_configured():
-    return bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_FROM"))
-
-def send_security_email(recipient, subject, body):
-    host = os.environ.get("SMTP_HOST")
-    sender = os.environ.get("SMTP_FROM")
-    if not host or not sender:
-        raise RuntimeError("Почтовый сервер не настроен: задайте SMTP_HOST и SMTP_FROM в Bothost.")
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = sender
-    message["To"] = recipient
-    message.set_content(body)
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    timeout = 15
-    if os.environ.get("SMTP_USE_SSL", "0") == "1":
-        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
-            if os.environ.get("SMTP_USERNAME"):
-                smtp.login(os.environ["SMTP_USERNAME"], os.environ.get("SMTP_PASSWORD", ""))
-            smtp.send_message(message)
-    else:
-        with smtplib.SMTP(host, port, timeout=timeout) as smtp:
-            smtp.ehlo()
-            if os.environ.get("SMTP_USE_TLS", "1") == "1":
-                smtp.starttls()
-                smtp.ehlo()
-            if os.environ.get("SMTP_USERNAME"):
-                smtp.login(os.environ["SMTP_USERNAME"], os.environ.get("SMTP_PASSWORD", ""))
-            smtp.send_message(message)
-
-def otp_digest(code, user_id, purpose):
-    secret = app.config["SECRET_KEY"]
-    if isinstance(secret, str):
-        secret = secret.encode("utf-8")
-    return hmac.new(secret, f"{user_id}:{purpose}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
-
-def issue_email_code(user, purpose=OTP_PURPOSE_EMAIL, context_id=None, force=False):
-    now = now_krasnoyarsk()
-    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
-    if record and not force and now - record.sent_at < timedelta(seconds=60):
-        return False, "Повторно отправить код можно через минуту."
-    code = f"{secrets.randbelow(100000000):08d}"
-    if not record:
-        record = EmailCode(user_id=user.id, purpose=purpose)
-        db.session.add(record)
-    record.code_hash = otp_digest(code, user.id, purpose)
-    record.expires_at = now + timedelta(minutes=10)
-    record.sent_at = now
-    record.attempts = 0
-    record.context_id = context_id
-    db.session.commit()
-    subject = "Код подтверждения Amina-bot"
-    body = (f"Ваш код: {code}\n\nКод действует 10 минут.\n"
-            "Не сообщайте его другим людям. Если вы не запрашивали код, просто проигнорируйте письмо.")
-    try:
-        send_security_email(user.email, subject, body)
-    except Exception:
-        db.session.delete(record)
-        db.session.commit()
-        app.logger.exception("Не удалось отправить код подтверждения")
-        raise
-    return True, "Код отправлен на вашу почту."
-
-def verify_email_code(user, purpose, code):
-    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
-    if not record:
-        return False, "Запросите новый код."
-    now = now_krasnoyarsk()
-    if record.expires_at <= now:
-        db.session.delete(record)
-        db.session.commit()
-        return False, "Срок действия кода истёк. Запросите новый."
-    if record.attempts >= 5:
-        db.session.delete(record)
-        db.session.commit()
-        return False, "Превышено число попыток. Запросите новый код."
-    if not re.fullmatch(r"[0-9]{8}", code or "") or not hmac.compare_digest(record.code_hash, otp_digest(code, user.id, purpose)):
-        record.attempts += 1
-        if record.attempts >= 5:
-            db.session.delete(record)
-            db.session.commit()
-            return False, "Превышено число попыток. Запросите новый код."
-        db.session.commit()
-        return False, "Неверный код."
-    db.session.delete(record)
-    db.session.commit()
-    return True, "Код подтверждён."
-
-def otp_resend_seconds(user, purpose):
-    record = EmailCode.query.filter_by(user_id=user.id, purpose=purpose).first()
-    if not record:
-        return 0
-    remaining = 60 - int((now_krasnoyarsk() - record.sent_at).total_seconds())
-    return max(0, remaining)
+PASSWORD_RE = re.compile(r"^[А-Яа-яЁёA-Za-z0-9_.]{12,64}$")
 
 
 def validate_registration(username, password, password2):
     errors = []
-    if not USERNAME_RE.match(username or ""): errors.append("Логин: 3–32 символа, только русские буквы, цифры и _")
+    if not USERNAME_RE.fullmatch(username or ""): errors.append("Логин: 3–32 символа — русские/английские буквы, цифры, _ и .")
     if not password: errors.append("Пароль обязателен")
     elif len(password) < 12: errors.append("Пароль должен быть не короче 12 символов")
-    elif not PASSWORD_RE.match(password): errors.append("Пароль: только буквы (рус/лат) и цифры")
+    elif not PASSWORD_RE.fullmatch(password): errors.append("Пароль: 12–64 символа — русские/английские буквы, цифры, _ и .")
     if password != password2: errors.append("Пароли не совпадают")
     return errors
 
@@ -567,12 +451,9 @@ def register():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         lastname = request.form.get("lastname", "").strip()
-        email = normalize_email(request.form.get("email"))
         password = request.form.get("password", "")
         password2 = request.form.get("password2", "")
         errors = validate_registration(username, password, password2)
-        if not EMAIL_RE.fullmatch(email) or len(email) > 254:
-            errors.append("Укажи корректный адрес электронной почты.")
         if len(lastname) > 32:
             errors.append("Фамилия: не более 32 символов")
         if needs_owner_bootstrap:
@@ -582,103 +463,28 @@ def register():
                 errors.append("Первичная регистрация закрыта: настройте OWNER_BOOTSTRAP_TOKEN в переменных окружения Bothost.")
         if User.query.filter_by(username=username).first():
             errors.append("Такой логин уже занят")
-        if User.query.filter_by(email=email).first():
-            errors.append("Этот адрес электронной почты уже зарегистрирован.")
-        if not email_configured():
-            errors.append("Отправка писем ещё не настроена. Обратитесь к владельцу сайта.")
         if errors:
-            for error in errors: flash(error, "error")
-            return render_template("register.html", username=username, lastname=lastname, email=email, needs_owner_bootstrap=needs_owner_bootstrap)
-        user = User(username=username, lastname=lastname, email=email, email_verified=False,
-                    role="owner" if needs_owner_bootstrap else "user")
+            for error in errors:
+                flash(error, "error")
+            return render_template("register.html", username=username, lastname=lastname, needs_owner_bootstrap=needs_owner_bootstrap)
+        user = User(username=username, lastname=lastname, role="owner" if needs_owner_bootstrap else "user")
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
-        try:
-            issue_email_code(user)
-        except Exception:
-            db.session.delete(user)
-            db.session.commit()
-            flash("Не удалось отправить письмо. Проверьте адрес или попробуйте позже.", "error")
-            return render_template("register.html", username=username, lastname=lastname, email=email, needs_owner_bootstrap=needs_owner_bootstrap)
         session.clear()
-        session["pending_email_user_id"] = user.id
-        flash("Мы отправили 8-значный код на вашу почту.", "success")
-        return redirect(url_for("verify_email"))
+        session["user_id"] = user.id
+        flash("Аккаунт создан. Добро пожаловать!", "success")
+        return redirect(url_for("profile"))
     return render_template("register.html", needs_owner_bootstrap=needs_owner_bootstrap)
 
-@app.route("/verify-email", methods=["GET", "POST"])
-@limiter.limit("10 per minute", methods=["POST"])
-def verify_email():
-    user_id = session.get("pending_email_user_id")
-    user = db.session.get(User, user_id) if user_id else None
-    if not user or user.email_verified:
-        session.pop("pending_email_user_id", None)
-        return redirect(url_for("login"))
-    if request.method == "POST":
-        action = request.form.get("action", "verify")
-        if action == "resend":
-            try:
-                ok, message = issue_email_code(user)
-                flash(message, "success" if ok else "error")
-            except Exception:
-                flash("Не удалось отправить письмо. Попробуйте позже.", "error")
-        else:
-            ok, message = verify_email_code(user, OTP_PURPOSE_EMAIL, request.form.get("code", ""))
-            if ok:
-                user.email_verified = True
-                db.session.commit()
-                session.clear()
-                session["user_id"] = user.id
-                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"ok": True, "message": "Почта подтверждена.", "redirect": url_for("profile")})
-                flash("Почта подтверждена. Добро пожаловать!", "success")
-                return redirect(url_for("profile"))
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return jsonify({"ok": False, "message": message}), 400
-            flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="email", resend_seconds=otp_resend_seconds(user, OTP_PURPOSE_EMAIL))
-
-@app.route("/account/email", methods=["GET", "POST"])
-@limiter.limit("5 per hour", methods=["POST"])
-def add_account_email():
-    user = get_current_user()
-    if not user:
-        return redirect(url_for("login"))
-    if request.method == "POST":
-        email = normalize_email(request.form.get("email"))
-        if not EMAIL_RE.fullmatch(email) or len(email) > 254:
-            flash("Укажи корректный адрес электронной почты.", "error")
-        elif User.query.filter(User.email == email, User.id != user.id).first():
-            flash("Этот адрес уже используется другим аккаунтом.", "error")
-        elif not email_configured():
-            flash("Отправка писем ещё не настроена владельцем сайта.", "error")
-        else:
-            old_email, old_verified = user.email, user.email_verified
-            user.email, user.email_verified = email, False
-            db.session.commit()
-            try:
-                issue_email_code(user, force=True)
-                session["pending_email_user_id"] = user.id
-                flash("Отправили код на новую почту. Подтвердите её.", "success")
-                return redirect(url_for("verify_email"))
-            except Exception:
-                user.email, user.email_verified = old_email, old_verified
-                db.session.commit()
-                flash("Не удалось отправить письмо. Проверьте настройки почты или попробуйте позже.", "error")
-    return render_template("add_email.html", email=user.email or "")
 
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
     if request.method == "POST":
-        email = normalize_email(request.form.get("email"))
-        legacy_username = request.form.get("email", "").strip()
+        username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter(db.func.lower(User.email) == email).first()
-        if not user and legacy_username:
-            # Временная совместимость для старых аккаунтов без email.
-            user = User.query.filter_by(username=legacy_username, email=None).first()
+        user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
             if user.is_banned:
                 flash("Ваш аккаунт заблокирован администрацией.", "error")
@@ -686,77 +492,17 @@ def login():
             if user.role == "system":
                 flash("Вход в системный аккаунт запрещен.", "error")
                 return render_template("login.html")
-            if not user.email:
-                flash("Для старого аккаунта добавьте и подтвердите почту в профиле.", "error")
-            elif not user.email_verified:
-                session["pending_email_user_id"] = user.id
-                flash("Сначала подтвердите адрес электронной почты.", "error")
-                return redirect(url_for("verify_email"))
             session.clear()
             session["user_id"] = user.id
             return redirect(url_for("profile"))
-        flash("Неверная почта или пароль", "error")
+        flash("Неверный логин или пароль", "error")
     return render_template("login.html")
 
-@app.route("/password-reset", methods=["GET", "POST"])
-@limiter.limit("3 per hour", methods=["POST"])
+
+@app.route("/password-reset", methods=["GET"])
 def password_reset():
-    if request.method == "POST":
-        email = normalize_email(request.form.get("email"))
-        user = User.query.filter(db.func.lower(User.email) == email, User.email_verified == True).first()
-        if user and email_configured():
-            try:
-                issue_email_code(user, "password_reset", force=True)
-                session["pending_password_reset_user_id"] = user.id
-                flash("Если адрес зарегистрирован, код отправлен на почту.", "success")
-                return redirect(url_for("password_reset_confirm"))
-            except Exception:
-                app.logger.exception("Password reset email failed")
-        flash("Если адрес зарегистрирован и подтверждён, мы отправили код. Проверьте почту.", "success")
     return render_template("password_reset.html")
 
-@app.route("/password-reset/confirm", methods=["GET", "POST"])
-@limiter.limit("5 per 10 minutes", methods=["POST"])
-def password_reset_confirm():
-    user_id = session.get("pending_password_reset_user_id")
-    user = db.session.get(User, user_id) if user_id else None
-    if not user or not user.email_verified:
-        session.pop("pending_password_reset_user_id", None)
-        return redirect(url_for("password_reset"))
-    if request.method == "POST":
-        if request.form.get("action") == "resend":
-            try:
-                ok, message = issue_email_code(user, "password_reset")
-                flash(message, "success" if ok else "error")
-            except Exception:
-                flash("Не удалось отправить новый код.", "error")
-            return render_template("verify_code.html", email=user.email, purpose="reset", resend_seconds=otp_resend_seconds(user, "password_reset"))
-        password = request.form.get("password", "")
-        password2 = request.form.get("password2", "")
-        if len(password) < 12 or not PASSWORD_RE.fullmatch(password):
-            message = "Пароль должен содержать 12–64 символа: только буквы и цифры."
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return jsonify({"ok": False, "message": message}), 400
-            flash(message, "error")
-        elif password != password2:
-            message = "Пароли не совпадают."
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return jsonify({"ok": False, "message": message}), 400
-            flash(message, "error")
-        else:
-            ok, message = verify_email_code(user, "password_reset", request.form.get("code", ""))
-            if ok:
-                user.set_password(password)
-                db.session.commit()
-                session.clear()
-                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({"ok": True, "message": "Пароль изменён.", "redirect": url_for("login")})
-                flash("Пароль изменён. Теперь войдите с новым паролем.", "success")
-                return redirect(url_for("login"))
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return jsonify({"ok": False, "message": message}), 400
-            flash(message, "error")
-    return render_template("verify_code.html", email=user.email, purpose="reset", resend_seconds=otp_resend_seconds(user, "password_reset"))
 
 @app.route("/logout")
 def logout():
@@ -836,7 +582,7 @@ def profile():
             
             if not user.check_password(old_pass): flash("Неверный старый пароль", "error")
             elif new_pass != new_pass2: flash("Новые пароли не совпадают", "error")
-            elif len(new_pass) < 12 or not PASSWORD_RE.match(new_pass): flash("Новый пароль должен быть от 12 символов", "error")
+            elif len(new_pass) < 12 or not PASSWORD_RE.fullmatch(new_pass): flash("Пароль должен содержать 12–64 символа: русские/английские буквы, цифры, _ и .", "error")
             else:
                 user.set_password(new_pass)
                 db.session.commit()
@@ -1141,76 +887,37 @@ def owner_transfer():
     owner = get_current_user()
     if not owner or owner.role != "owner":
         return jsonify({"error": "Только действующий владелец может передать права."}), 403
+    try:
+        target_id = int(request.form.get("target_id", ""))
+    except (TypeError, ValueError):
+        flash("Укажи корректный ID пользователя.", "error")
+        return redirect(url_for("administration"))
 
-    purpose = "owner_transfer"
-    action = request.form.get("action", "start")
+    current_password = request.form.get("current_password", "")
+    if not owner.check_password(current_password):
+        flash("Неверный текущий пароль. Передача прав отменена.", "error")
+        return redirect(url_for("administration"))
 
-    if action == "start":
-        try:
-            target_id = int(request.form.get("target_id", ""))
-        except (TypeError, ValueError):
-            flash("Укажи корректный ID пользователя.", "error")
-            return redirect(url_for("administration"))
-
+    try:
+        current_owner = User.query.filter_by(role="owner").with_for_update().first()
         target = db.session.get(User, target_id)
+        if not current_owner or current_owner.id != owner.id:
+            db.session.rollback()
+            flash("Владелец уже изменился. Передача отменена.", "error")
+            return redirect(url_for("administration"))
         if not target or target.id == owner.id or target.role == "system" or target.is_banned:
+            db.session.rollback()
             flash("Такого доступного пользователя нет.", "error")
             return redirect(url_for("administration"))
-        if not owner.email or not owner.email_verified:
-            flash("Перед передачей прав подтверди свою почту в профиле.", "error")
-            return redirect(url_for("administration"))
-        if not email_configured():
-            flash("Почтовый сервер не настроен. Передача прав пока недоступна.", "error")
-            return redirect(url_for("administration"))
-        try:
-            ok, message = issue_email_code(owner, purpose=purpose, context_id=str(target.id))
-            flash(message, "success" if ok else "error")
-        except Exception:
-            flash("Не удалось отправить код подтверждения.", "error")
-        return redirect(url_for("administration"))
-
-    if action == "confirm":
-        record = EmailCode.query.filter_by(user_id=owner.id, purpose=purpose).first()
-        if not record:
-            flash("Сначала запроси код передачи прав.", "error")
-            return redirect(url_for("administration"))
-        try:
-            target_id = int(record.context_id or "")
-        except (TypeError, ValueError):
-            db.session.delete(record)
-            db.session.commit()
-            flash("Запрос передачи повреждён. Начни заново.", "error")
-            return redirect(url_for("administration"))
-
-        ok, message = verify_email_code(owner, purpose, request.form.get("code", ""))
-        if not ok:
-            flash(message, "error")
-            return redirect(url_for("administration"))
-
-        try:
-            # Повторно проверяем обе записи непосредственно перед сменой владельца.
-            current_owner = User.query.filter_by(role="owner").with_for_update().first()
-            target = db.session.get(User, target_id)
-            if not current_owner or current_owner.id != owner.id:
-                db.session.rollback()
-                flash("Владелец уже изменился. Передача отменена.", "error")
-                return redirect(url_for("administration"))
-            if not target or target.id == owner.id or target.role == "system" or target.is_banned:
-                db.session.rollback()
-                flash("Получатель больше не подходит для передачи прав.", "error")
-                return redirect(url_for("administration"))
-            target.role = "owner"
-            current_owner.role = "user"
-            db.session.add(ActionLog(user_id=current_owner.id, action=f"Передал права владельца пользователю {target.username} (ID {target.id})"))
-            db.session.commit()
-            flash(f"Права владельца переданы пользователю {target.username}.", "success")
-        except Exception:
-            db.session.rollback()
-            app.logger.exception("Ошибка передачи прав владельца")
-            flash("Не удалось завершить передачу. Попробуй ещё раз.", "error")
-        return redirect(url_for("administration"))
-
-    flash("Неизвестное действие.", "error")
+        target.role = "owner"
+        current_owner.role = "user"
+        db.session.add(ActionLog(user_id=current_owner.id, action=f"Передал права владельца пользователю {target.username} (ID {target.id})"))
+        db.session.commit()
+        flash(f"Права владельца переданы пользователю {target.username}.", "success")
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Ошибка передачи прав владельца")
+        flash("Не удалось завершить передачу. Попробуй ещё раз.", "error")
     return redirect(url_for("administration"))
 
 
