@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Регистрация</h1>
 <form method="post">
-    <input name="username" placeholder="Логин (3–32 символа)" value="{{ username or '' }}" maxlength="32" pattern="[А-Яа-яЁёA-Za-z0-9_.]{3,32}" title="Русские и английские буквы, цифры, _ и ." autocomplete="username" required>
+    <input name="username" placeholder="Логин (3–32 символа)" value="{{ username or '' }}" maxlength="32" pattern="[А-Яа-яA-Za-z0-9_.]{3,32}" title="Буквы А–Я, а–я, A–Z, a–z, цифры, _ и ." autocomplete="username" required>
     <input name="lastname" placeholder="Фамилия" value="{{ lastname or '' }}" maxlength="32">
     {% if needs_owner_bootstrap %}
     <div style="margin:12px 0">
@@ -12,14 +12,14 @@
     </div>
     {% endif %}
     <div style="position:relative">
-        <input name="password" type="password" id="pass1" placeholder="Пароль (12–64 символа)" autocomplete="new-password" required style="padding-right:44px">
+        <input name="password" type="password" id="pass1" placeholder="Пароль (12–64 символа)" minlength="12" maxlength="64" autocomplete="new-password" required style="padding-right:44px">
         <span onclick="togglePass('pass1')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
     </div>
     <div style="position:relative">
-        <input name="password2" type="password" id="pass2" placeholder="Повтори пароль" autocomplete="new-password" required style="padding-right:44px">
+        <input name="password2" type="password" id="pass2" placeholder="Повтори пароль" minlength="12" maxlength="64" autocomplete="new-password" required style="padding-right:44px">
         <span onclick="togglePass('pass2')" style="position:absolute;right:15px;top:15px;cursor:pointer;user-select:none">👁️</span>
     </div>
-    <small style="display:block;margin:0 0 14px;color:#555;text-align:center">Логин и пароль: русские/английские буквы, цифры, _ и .</small>
+    <small style="display:block;margin:0 0 14px;color:#555;text-align:center">Логин и пароль: А–Я, а–я, A–Z, a–z, 0–9, _ и .</small>
     <button type="submit">Создать аккаунт</button>
 </form>
 <p style="text-align:center;margin-top:15px">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
