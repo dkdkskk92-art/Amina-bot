@@ -195,10 +195,15 @@ with app.app_context():
     db.create_all()
 
     # Поля способов входа добавляются без удаления и перенумерации существующих пользователей.
-    # Старые адреса и почтовые коды больше не используются.
+    # Старые адреса очищаются; почтовая таблица и индекс больше не нужны.
     try:
         db.session.execute(text("UPDATE users SET email = NULL, email_verified = 0"))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    try:
         db.session.execute(text("DROP TABLE IF EXISTS email_codes"))
+        db.session.execute(text("DROP INDEX IF EXISTS ix_users_email"))
         db.session.commit()
     except Exception:
         db.session.rollback()
