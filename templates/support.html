@@ -32,7 +32,7 @@
             </div>
             <div class="chat-info">
                 <div class="chat-name">Стать спонсором</div>
-                <div class="chat-last-msg">Поддержать проект и посмотреть свои переводы</div>
+                <div class="chat-last-msg">Поддержать проект</div>
             </div>
         </div>
 
@@ -87,28 +87,9 @@
             </div>
             <button type="submit" class="btn-success">Перейти к оплате</button>
         </form>
-        <p style="font-size: 12px; opacity: .75;">В истории ниже отображаются только платежи, созданные из твоего аккаунта. Если ссылкой воспользуется другой человек, платёж всё равно будет связан с аккаунтом, создавшим ссылку.</p>
     </div>
 
-    <h3 style="margin-top: 20px;">Мои переводы</h3>
-    <div style="background: rgba(255,255,255,0.7); padding: 12px; border-radius: 15px;">
-        {% if sponsor_payments %}
-            {% for payment in sponsor_payments %}
-            <div style="padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.07);">
-                <div style="display:flex; justify-content:space-between; gap:10px;">
-                    <strong>{{ "%.2f"|format(payment.expected_amount|float) }} ₽</strong>
-                    <span>{% if payment.status == 'paid' %}Зачислено{% else %}Ожидает оплаты{% endif %}</span>
-                </div>
-                <div style="font-size: 12px; opacity: .7;">
-                    {% if payment.paid_at %}{{ payment.paid_at.strftime('%d.%m.%Y %H:%M') }}{% else %}Создано: {{ payment.created_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}
-                    {% if payment.credited_amount %} · Получено: {{ "%.2f"|format(payment.credited_amount|float) }} ₽{% endif %}
-                </div>
-            </div>
-            {% endfor %}
-        {% else %}
-            <p>Пока нет созданных платежей.</p>
-        {% endif %}
-    </div>
+
 </div>
 
 <div id="volunteer-form" style="display: none;">
