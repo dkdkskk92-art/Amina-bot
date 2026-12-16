@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Переход к оплате — ЮMoney</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:#edf2f5;color:#18212b;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(100%,440px);padding:28px 22px;border:1px solid rgba(255,255,255,.9);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 18px 55px rgba(20,40,60,.12);text-align:center}
+    h1{margin:0 0 10px;font-size:23px}
+    p{margin:0 0 18px;color:#586574}
+    .amount{margin:18px 0;font-size:30px;font-weight:700}
+    button{width:100%;border:0;border-radius:15px;padding:15px 18px;background:#7b55d9;color:#fff;font-size:16px;font-weight:650;cursor:pointer}
+    button:active{transform:scale(.99)}
+    small{display:block;margin-top:14px;color:#778391}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Переход к оплате</h1>
+    <p>Платёж подготовлен. Нажми кнопку ниже, чтобы перейти на защищённую страницу ЮMoney.</p>
+    <div class="amount">{{ amount }} ₽</div>
+    <form method="post" action="https://yoomoney.ru/quickpay/confirm">
+      <input type="hidden" name="receiver" value="{{ receiver }}">
+      <input type="hidden" name="quickpay-form" value="button">
+      <input type="hidden" name="paymentType" value="{{ payment_type }}">
+      <input type="hidden" name="sum" value="{{ amount }}">
+      <input type="hidden" name="label" value="{{ label }}">
+      <button type="submit">Перейти к оплате в ЮMoney</button>
+    </form>
+    <small>Не закрывай страницу, пока не перейдёшь к оплате.</small>
+  </main>
+</body>
+</html>
