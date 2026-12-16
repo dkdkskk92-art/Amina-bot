@@ -77,7 +77,7 @@
     </div>
     <div style="background: rgba(255,255,255,0.7); padding: 15px; border-radius: 15px;">
         <p>Выбери сумму добровольной поддержки. Оплата откроется на защищённой странице ЮMoney.</p>
-        <form method="post" action="{{ url_for('sponsor_create') }}">
+        <form method="post" action="{{ url_for('sponsor_create') }}" data-no-ajax>
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <label for="sponsor-amount">Сумма, ₽</label>
             <input id="sponsor-amount" type="number" name="amount" min="2" max="15000" step="0.01" placeholder="Например, 300" required>
@@ -137,7 +137,7 @@
                         "Сборка шатров",
                         "Уборка мусора на территории фестиваля",
                         "Дружина / охрана",
-                        "Подвоз моделей",
+                        "Отвезти / подвезти",
                         "Подарить материал фестивалю"
                     ] %}
                     
