@@ -86,6 +86,11 @@
     }
     .my-profile-save:hover { background: rgba(255,255,255,.62); }
     .gender-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 18px;border:1px solid rgba(255,255,255,.75);border-radius:28px;background:rgba(255,255,255,.38);color:#171717;font:inherit;text-align:left;}
+    .profile-theme-choices{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+    .profile-theme-choice{flex:1 1 auto;min-width:0;padding:12px 10px;border:1px solid rgba(255,255,255,.75);border-radius:22px;background:rgba(255,255,255,.38);color:#171717;font:inherit;cursor:pointer}
+    .profile-theme-choice[aria-pressed="true"]{background:rgba(90,145,180,.28);border-color:rgba(65,125,165,.65);font-weight:700}
+    html[data-theme="dark"] .profile-theme-choice{color:#f3f4f6;background:rgba(30,43,51,.78);border-color:rgba(255,255,255,.2)}
+    html[data-theme="dark"] .profile-theme-choice[aria-pressed="true"]{background:rgba(75,145,185,.38);border-color:rgba(120,190,225,.7)}
     @media (max-width: 480px) {
         .my-profile-card { padding: 26px 20px 24px; border-radius: 32px; }
         .my-profile-row { grid-template-columns: 1fr; gap: 8px; }
@@ -118,7 +123,11 @@
         <div class="my-profile-row">
             <label for="theme">Тема оформления</label>
             <input type="hidden" id="theme" name="theme" value="{{ user.theme or 'system' }}">
-            <button type="button" id="themeSelectButton" class="gender-select-trigger"><span id="themeSelectLabel">{{ {'light':'Светлая','dark':'Тёмная','system':'Как в системе'}.get(user.theme or 'system') }}</span><span aria-hidden="true">⌄</span></button>
+            <div class="profile-theme-choices" role="group" aria-label="Тема оформления">
+                <button type="button" class="profile-theme-choice" data-theme-choice="light" aria-pressed="{{ 'true' if user.theme == 'light' else 'false' }}">Светлая</button>
+                <button type="button" class="profile-theme-choice" data-theme-choice="dark" aria-pressed="{{ 'true' if user.theme == 'dark' else 'false' }}">Тёмная</button>
+                <button type="button" class="profile-theme-choice" data-theme-choice="system" aria-pressed="{{ 'true' if not user.theme or user.theme == 'system' else 'false' }}">Как в системе</button>
+            </div>
         </div>
 
         <div class="my-profile-row">
@@ -132,6 +141,28 @@
     </form>
 </section>
 <script>
-(()=>{const init=()=>{const setup=(buttonId,inputId,labelId,title,opts)=>{const b=document.getElementById(buttonId),i=document.getElementById(inputId),l=document.getElementById(labelId);if(!b||!i||!l||b.dataset.ready)return;b.dataset.ready='1';b.addEventListener('click',async()=>{const v=await window.glassSelect(title,opts,i.value);if(v===null||v===undefined)return;i.value=v;l.textContent=opts.find(o=>o.value===v)?.label||opts[0].label;});};setup('genderSelectButton','gender','genderSelectLabel','Пол',[{label:'Не указан',value:''},{label:'Мужской',value:'Мужской'},{label:'Женский',value:'Женский'}]);setup('themeSelectButton','theme','themeSelectLabel','Тема оформления',[{label:'Светлая',value:'light'},{label:'Тёмная',value:'dark'},{label:'Как в системе',value:'system'}]);};document.addEventListener('app:page-ready',init);init();})();
+function selectProfileTheme(theme){
+    if(!['light','dark','system'].includes(theme))return;
+    const input=document.getElementById('theme');
+    if(!input)return;
+    input.value=theme;
+    document.documentElement.dataset.theme=theme;
+    document.querySelectorAll('[data-theme-choice]').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button.dataset.themeChoice===theme));
+    });
+}
+(()=>{const init=()=>{
+    document.querySelectorAll('[data-theme-choice]').forEach(button=>{
+        if(button.dataset.ready)return;
+        button.dataset.ready='1';
+        button.addEventListener('click',()=>selectProfileTheme(button.dataset.themeChoice));
+    });
+    const b=document.getElementById('genderSelectButton'),i=document.getElementById('gender'),l=document.getElementById('genderSelectLabel');
+    if(b&&i&&l&&!b.dataset.ready){b.dataset.ready='1';b.addEventListener('click',async()=>{
+        const v=await window.glassSelect('Пол',[{label:'Не указан',value:''},{label:'Мужской',value:'Мужской'},{label:'Женский',value:'Женский'}],i.value);
+        if(v===null||v===undefined)return;
+        i.value=v;l.textContent=v||'Не указан';
+    });}
+};document.addEventListener('app:page-ready',init);init();})();
 </script>
 {% endblock %}
