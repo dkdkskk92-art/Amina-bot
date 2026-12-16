@@ -731,48 +731,17 @@ def sponsor_create():
     db.session.add(payment)
     db.session.commit()
 
-    # Создаём Quickpay-запрос с сервера и перенаправляем пользователя
-    # на конечный URL подтверждения, который вернёт ЮMoney после POST.
-    quickpay_data = urlencode({
-        "receiver": receiver,
-        "quickpay-form": "button",
-        "paymentType": payment_type,
-        "sum": f"{amount:.2f}",
-        "label": label,
-    }).encode("utf-8")
-    quickpay_request = Request(
-        "https://yoomoney.ru/quickpay/confirm",
-        data=quickpay_data,
-        headers={
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "text/html",
-            "User-Agent": "Amina-bot/1.0",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(quickpay_request, timeout=20) as quickpay_response:
-            payment_url = quickpay_response.geturl()
-            payment_status = quickpay_response.status
-    except (HTTPError, URLError, TimeoutError) as exc:
-        app.logger.error("YooMoney Quickpay request failed: %s", exc)
-        payment.status = "failed"
-        db.session.commit()
-        flash("ЮMoney пока не смог подготовить страницу оплаты. Попробуй позже.", "error")
-        return redirect(url_for("support"))
-
-    parsed_payment_url = urlparse(payment_url)
-    if payment_status != 200 or parsed_payment_url.scheme != "https" or parsed_payment_url.hostname != "yoomoney.ru":
-        app.logger.error("Unexpected YooMoney Quickpay response: status=%s host=%s", payment_status, parsed_payment_url.hostname)
-        payment.status = "failed"
-        db.session.commit()
-        flash("ЮMoney вернул некорректный адрес оплаты. Платёж не был начат.", "error")
-        return redirect(url_for("support"))
-
-    response = redirect(payment_url, code=303)
+    # Отдаём браузеру HTML-форму. Quickpay требует POST из браузера;
+    # серверный POST с последующим GET-редиректом теряет параметры сессии оплаты.
+    response = app.make_response(render_template(
+        "yoomoney_redirect.html",
+        receiver=receiver,
+        payment_type=payment_type,
+        amount=f"{amount:.2f}",
+        label=label,
+    ))
     response.headers["Cache-Control"] = "no-store"
     return response
-
 
 @app.route("/yoomoney/notify", methods=["POST"])
 @limiter.limit("120 per minute", methods=["POST"])
