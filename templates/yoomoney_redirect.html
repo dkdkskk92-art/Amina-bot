@@ -22,15 +22,15 @@
     <h1>Переход к оплате</h1>
     <p>Платёж подготовлен. Нажми кнопку ниже, чтобы перейти на защищённую страницу ЮMoney.</p>
     <div class="amount">{{ amount }} ₽</div>
-    <form method="post" action="https://yoomoney.ru/quickpay/confirm">
+    <form id="quickpay-form" method="post" action="https://yoomoney.ru/quickpay/confirm" target="_blank" rel="noopener">
       <input type="hidden" name="receiver" value="{{ receiver }}">
       <input type="hidden" name="quickpay-form" value="button">
       <input type="hidden" name="paymentType" value="{{ payment_type }}">
       <input type="hidden" name="sum" value="{{ amount }}">
       <input type="hidden" name="label" value="{{ label }}">
-      <button type="submit">Перейти к оплате в ЮMoney</button>
+      <button type="submit" form="quickpay-form">Перейти к оплате в ЮMoney</button>
     </form>
-    <small>Не закрывай страницу, пока не перейдёшь к оплате.</small>
+    <small>ЮMoney откроется в новой вкладке. Если переход не сработает, открой общий сбор:<br><a href="https://yoomoney.ru/fundraise/1M50MEK1OH4.261213" target="_blank" rel="noopener">Открыть страницу сбора в ЮMoney</a></small>
   </main>
 </body>
 </html>
